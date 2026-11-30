@@ -9,8 +9,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
+import com.ant.dealshield.dto.LoginRequest;
 import com.ant.dealshield.dto.RegistrationRequest;
+import com.ant.dealshield.enums.Role;
 import com.ant.dealshield.exception.EmailAlreadyExistsException;
+import com.ant.dealshield.exception.InvalidCredentialsException;
+import com.ant.dealshield.service.AuthenticationResult;
+import com.ant.dealshield.service.AuthenticationService;
+import com.ant.dealshield.service.JwtTokenService;
 import com.ant.dealshield.service.RegistrationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,14 +27,19 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 class AuthControllerTest {
 
     private RegistrationService registrationService;
+    private AuthenticationService authenticationService;
+    private JwtTokenService jwtTokenService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() throws Exception {
         registrationService = mock(RegistrationService.class);
+        authenticationService = mock(AuthenticationService.class);
+        jwtTokenService = mock(JwtTokenService.class);
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
-        mockMvc = standaloneSetup(new AuthController(registrationService))
+        mockMvc = standaloneSetup(new AuthController(
+                        registrationService, authenticationService, jwtTokenService))
                 .setValidator(validator)
                 .build();
     }
@@ -53,6 +64,74 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.id").doesNotExist());
 
         verify(registrationService).register(request);
+    }
+
+    @Test
+    void loginReturnsTokenAndAuthenticatedUserDetails() throws Exception {
+        LoginRequest request = new LoginRequest("ada@example.com", "strong-password");
+        AuthenticationResult authenticationResult =
+                new AuthenticationResult(42L, "ada@example.com", Role.BUSINESS_OWNER);
+        when(authenticationService.authenticate(request)).thenReturn(authenticationResult);
+        when(jwtTokenService.generateToken(authenticationResult)).thenReturn("signed.jwt.token");
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "ada@example.com",
+                                  "password": "strong-password"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("signed.jwt.token"))
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.userId").value(42))
+                .andExpect(jsonPath("$.email").value("ada@example.com"))
+                .andExpect(jsonPath("$.role").value("BUSINESS_OWNER"))
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+
+        verify(authenticationService).authenticate(request);
+        verify(jwtTokenService).generateToken(authenticationResult);
+    }
+
+    @Test
+    void loginReturnsUnauthorizedForInvalidCredentials() throws Exception {
+        LoginRequest request = new LoginRequest("ada@example.com", "wrong-password");
+        when(authenticationService.authenticate(request))
+                .thenThrow(new InvalidCredentialsException("Invalid email or password"));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "ada@example.com",
+                                  "password": "wrong-password"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.detail").value("Invalid email or password"));
+
+        verifyNoInteractions(jwtTokenService);
+    }
+
+    @Test
+    void loginReturnsBadRequestForInvalidRequest() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "not-an-email",
+                                  "password": " "
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").value("Request validation failed"))
+                .andExpect(jsonPath("$.errors").isArray());
+
+        verifyNoInteractions(authenticationService, jwtTokenService);
     }
 
     @Test
