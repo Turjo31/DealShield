@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.ant.dealshield.config.JwtConfiguration;
 import com.ant.dealshield.enums.Role;
 import java.time.Duration;
 import java.util.Base64;
@@ -25,11 +26,13 @@ class JwtTokenServiceTest {
 
     @Test
     void generateTokenCreatesSignedTokenWithExpectedClaimsAndExpiration() {
+        JwtConfiguration jwtConfiguration = new JwtConfiguration();
+        SecretKey testKey = testKey();
         JwtTokenService jwtTokenService = new JwtTokenService(
-                TEST_SECRET_BASE64, Duration.ofMinutes(15));
+                jwtConfiguration.jwtEncoder(testKey), Duration.ofMinutes(15));
 
         String token = jwtTokenService.generateToken(AUTHENTICATION_RESULT);
-        Jwt decodedToken = decoder().decode(token);
+        Jwt decodedToken = jwtConfiguration.jwtDecoder(testKey).decode(token);
 
         assertEquals("HS256", decodedToken.getHeaders().get("alg"));
         assertEquals("42", decodedToken.getSubject());
@@ -44,24 +47,20 @@ class JwtTokenServiceTest {
     }
 
     @Test
-    void generateTokenRejectsMissingInvalidOrWeakSigningKeys() {
+    void jwtConfigurationRejectsMissingInvalidOrWeakSigningKeys() {
+        JwtConfiguration jwtConfiguration = new JwtConfiguration();
+
         assertThrows(IllegalStateException.class, () ->
-                new JwtTokenService("", Duration.ofMinutes(15))
-                        .generateToken(AUTHENTICATION_RESULT));
+                jwtConfiguration.jwtSigningKey(""));
         assertThrows(IllegalStateException.class, () ->
-                new JwtTokenService("not-base64!", Duration.ofMinutes(15))
-                        .generateToken(AUTHENTICATION_RESULT));
+                jwtConfiguration.jwtSigningKey("not-base64!"));
         assertThrows(IllegalStateException.class, () ->
-                new JwtTokenService(Base64.getEncoder().encodeToString(new byte[16]),
-                        Duration.ofMinutes(15))
-                        .generateToken(AUTHENTICATION_RESULT));
+                jwtConfiguration.jwtSigningKey(
+                        Base64.getEncoder().encodeToString(new byte[16])));
     }
 
-    private JwtDecoder decoder() {
+    private SecretKey testKey() {
         byte[] keyBytes = Base64.getDecoder().decode(TEST_SECRET_BASE64);
-        SecretKey key = new SecretKeySpec(keyBytes, "HmacSHA256");
-        return NimbusJwtDecoder.withSecretKey(key)
-                .macAlgorithm(MacAlgorithm.HS256)
-                .build();
+        return new SecretKeySpec(keyBytes, "HmacSHA256");
     }
 }
