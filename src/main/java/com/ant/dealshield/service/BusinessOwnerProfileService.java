@@ -3,8 +3,10 @@ package com.ant.dealshield.service;
 import com.ant.dealshield.dto.BusinessOwnerProfileResponse;
 import com.ant.dealshield.dto.UpdateBusinessOwnerProfileRequest;
 import com.ant.dealshield.entity.User;
+import com.ant.dealshield.enums.Role;
 import com.ant.dealshield.exception.BusinessOwnerProfileNotFoundException;
 import com.ant.dealshield.repository.UserRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -35,8 +37,12 @@ public class BusinessOwnerProfileService {
 
         try {
             long userId = Long.parseLong(authenticatedSubject);
-            return userRepository.findById(userId)
+            User user = userRepository.findById(userId)
                     .orElseThrow(BusinessOwnerProfileNotFoundException::new);
+            if (user.getRole() != Role.BUSINESS_OWNER) {
+                throw new AccessDeniedException("Profile access denied");
+            }
+            return user;
         } catch (NumberFormatException exception) {
             throw new BusinessOwnerProfileNotFoundException();
         }

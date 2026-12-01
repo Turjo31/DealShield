@@ -15,6 +15,7 @@ import com.ant.dealshield.repository.UserRepository;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
 
 class BusinessOwnerProfileServiceTest {
 
@@ -63,6 +64,17 @@ class BusinessOwnerProfileServiceTest {
         assertThrows(
                 BusinessOwnerProfileNotFoundException.class,
                 () -> service.getProfile("42"));
+    }
+
+    @Test
+    void rejectsProfileWhenDatabaseRoleNoLongerMatchesBusinessOwner() {
+        UserRepository userRepository = mock(UserRepository.class);
+        BusinessOwnerProfileService service = new BusinessOwnerProfileService(userRepository);
+        User user = businessOwnerUser();
+        user.setRole(Role.CUSTOMER);
+        when(userRepository.findById(42L)).thenReturn(Optional.of(user));
+
+        assertThrows(AccessDeniedException.class, () -> service.getProfile("42"));
     }
 
     private User businessOwnerUser() {

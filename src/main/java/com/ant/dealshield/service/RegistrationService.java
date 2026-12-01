@@ -5,6 +5,7 @@ import com.ant.dealshield.entity.User;
 import com.ant.dealshield.enums.Role;
 import com.ant.dealshield.exception.EmailAlreadyExistsException;
 import com.ant.dealshield.repository.UserRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -20,16 +21,30 @@ public class RegistrationService {
     }
 
     public User register(RegistrationRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
-            throw new EmailAlreadyExistsException("An account with this email already exists");
+        String normalizedEmail = EmailAddressNormalizer.normalize(request.email());
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            // Match the password-hashing cost of the successful registration path.
+            passwordEncoder.encode(request.password());
+            throw duplicateEmailException();
         }
 
         User user = new User();
         user.setName(request.name());
-        user.setEmail(request.email());
+        user.setEmail(normalizedEmail);
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setRole(Role.CUSTOMER);
 
-        return userRepository.save(user);
+        try {
+            return userRepository.save(user);
+        } catch (DataIntegrityViolationException exception) {
+            if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+                throw duplicateEmailException();
+            }
+            throw exception;
+        }
+    }
+
+    private EmailAlreadyExistsException duplicateEmailException() {
+        return new EmailAlreadyExistsException("Registration could not be completed");
     }
 }

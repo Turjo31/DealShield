@@ -45,6 +45,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.csrf.CsrfFilter;
@@ -293,6 +294,18 @@ class SecurityConfigurationTest {
     }
 
     @Test
+    void customerProfileReturnsForbiddenWhenDatabaseRoleNoLongerMatchesToken() throws Exception {
+        whenJwtHasRole(Role.CUSTOMER);
+        when(customerProfileService.getProfile("42"))
+                .thenThrow(new AccessDeniedException("Profile access denied"));
+
+        mockMvc.perform(get("/api/customer/profile")
+                        .header("Authorization", "Bearer " + VALID_TOKEN))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Profile access denied"));
+    }
+
+    @Test
     void businessOwnerCanRetrieveOwnProfileFromAuthenticatedSubject() throws Exception {
         whenJwtHasRole(Role.BUSINESS_OWNER);
         when(businessOwnerProfileService.getProfile("42"))
@@ -386,6 +399,19 @@ class SecurityConfigurationTest {
                         .header("Authorization", "Bearer " + VALID_TOKEN))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Business-owner profile not found"));
+    }
+
+    @Test
+    void businessOwnerProfileReturnsForbiddenWhenDatabaseRoleNoLongerMatchesToken()
+            throws Exception {
+        whenJwtHasRole(Role.BUSINESS_OWNER);
+        when(businessOwnerProfileService.getProfile("42"))
+                .thenThrow(new AccessDeniedException("Profile access denied"));
+
+        mockMvc.perform(get("/api/business-owner/profile")
+                        .header("Authorization", "Bearer " + VALID_TOKEN))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Profile access denied"));
     }
 
     @Test

@@ -46,4 +46,21 @@ class LoginRequestTest {
                             && violation.getMessage().equals("Email must not be blank")));
         }
     }
+
+    @Test
+    void enforcesBcryptUtf8ByteLimit() {
+        try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+
+            assertTrue(validator.validate(
+                    new LoginRequest("ada@example.com", "x".repeat(72))).isEmpty());
+            Set<ConstraintViolation<LoginRequest>> violations = validator.validate(
+                    new LoginRequest("ada@example.com", "\uD83D\uDD12".repeat(19)));
+
+            assertTrue(violations.stream().anyMatch(violation ->
+                    violation.getPropertyPath().toString().equals("password")
+                            && violation.getMessage()
+                                    .equals("Password must not exceed 72 UTF-8 bytes")));
+        }
+    }
 }

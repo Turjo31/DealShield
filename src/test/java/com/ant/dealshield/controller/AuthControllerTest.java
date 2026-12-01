@@ -55,7 +55,9 @@ class AuthControllerTest {
                                 {
                                   "name": "Ada",
                                   "email": "ada@example.com",
-                                  "password": "strong-password"
+                                  "password": "strong-password",
+                                  "id": 99,
+                                  "role": "BUSINESS_OWNER"
                                 }
                                 """))
                 .andExpect(status().isCreated())
@@ -135,7 +137,7 @@ class AuthControllerTest {
     }
 
     @Test
-    void registerReturnsConflictForDuplicateEmail() throws Exception {
+    void duplicateRegistrationDoesNotRevealWhetherEmailExists() throws Exception {
         RegistrationRequest request = new RegistrationRequest(
                 "Ada", "ada@example.com", "strong-password");
         when(registrationService.register(request))
@@ -150,10 +152,31 @@ class AuthControllerTest {
                                   "password": "strong-password"
                                 }
                                 """))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.status").value(409))
-                .andExpect(jsonPath("$.detail")
-                        .value("An account with this email already exists"));
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.message").value("Registration successful"))
+                .andExpect(jsonPath("$.detail").doesNotExist())
+                .andExpect(jsonPath("$.email").doesNotExist());
+    }
+
+    @Test
+    void loginReturnsSameGenericErrorForUnknownAccount() throws Exception {
+        LoginRequest request = new LoginRequest("unknown@example.com", "strong-password");
+        when(authenticationService.authenticate(request))
+                .thenThrow(new InvalidCredentialsException("Invalid email or password"));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "unknown@example.com",
+                                  "password": "strong-password"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.detail").value("Invalid email or password"))
+                .andExpect(jsonPath("$.email").doesNotExist())
+                .andExpect(jsonPath("$.password").doesNotExist());
     }
 
     @Test
@@ -171,6 +194,35 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.detail").value("Request validation failed"))
                 .andExpect(jsonPath("$.errors").isArray());
+
+        verifyNoInteractions(registrationService);
+    }
+
+    @Test
+    void registerReturnsBadRequestForMissingFields() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").value("Request validation failed"));
+
+        verifyNoInteractions(registrationService);
+    }
+
+    @Test
+    void registerRejectsPasswordsBeyondBcryptByteLimit() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Ada",
+                                  "email": "ada@example.com",
+                                  "password": "%s"
+                                }
+                                """.formatted("x".repeat(73))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Request validation failed"));
 
         verifyNoInteractions(registrationService);
     }

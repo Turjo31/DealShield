@@ -3,8 +3,10 @@ package com.ant.dealshield.service;
 import com.ant.dealshield.dto.CustomerProfileResponse;
 import com.ant.dealshield.dto.UpdateCustomerProfileRequest;
 import com.ant.dealshield.entity.User;
+import com.ant.dealshield.enums.Role;
 import com.ant.dealshield.exception.CustomerProfileNotFoundException;
 import com.ant.dealshield.repository.UserRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -35,8 +37,12 @@ public class CustomerProfileService {
 
         try {
             long userId = Long.parseLong(authenticatedSubject);
-            return userRepository.findById(userId)
+            User user = userRepository.findById(userId)
                     .orElseThrow(CustomerProfileNotFoundException::new);
+            if (user.getRole() != Role.CUSTOMER) {
+                throw new AccessDeniedException("Profile access denied");
+            }
+            return user;
         } catch (NumberFormatException exception) {
             throw new CustomerProfileNotFoundException();
         }
