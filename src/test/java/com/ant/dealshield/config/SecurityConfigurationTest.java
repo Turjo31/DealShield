@@ -3,24 +3,33 @@ package com.ant.dealshield.config;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ant.dealshield.controller.AuthController;
+import com.ant.dealshield.controller.CustomerProfileController;
+import com.ant.dealshield.dto.CustomerProfileResponse;
 import com.ant.dealshield.dto.LoginRequest;
 import com.ant.dealshield.dto.RegistrationRequest;
+import com.ant.dealshield.dto.UpdateCustomerProfileRequest;
 import com.ant.dealshield.enums.Role;
+import com.ant.dealshield.exception.CustomerProfileNotFoundException;
 import com.ant.dealshield.security.JwtAuthenticationFilter;
 import com.ant.dealshield.service.AuthenticationResult;
 import com.ant.dealshield.service.AuthenticationService;
+import com.ant.dealshield.service.CustomerProfileService;
 import com.ant.dealshield.service.JwtTokenService;
 import com.ant.dealshield.service.JwtValidationService;
 import com.ant.dealshield.service.RegistrationService;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,6 +80,9 @@ class SecurityConfigurationTest {
 
     @MockitoBean
     private JwtValidationService jwtValidationService;
+
+    @MockitoBean
+    private CustomerProfileService customerProfileService;
 
     @BeforeEach
     void setUpMockMvc() {
@@ -178,6 +190,101 @@ class SecurityConfigurationTest {
     }
 
     @Test
+    void customerCanRetrieveOwnProfileFromAuthenticatedSubject() throws Exception {
+        whenJwtHasRole(Role.CUSTOMER);
+        when(customerProfileService.getProfile("42")).thenReturn(customerProfile("Ada"));
+
+        mockMvc.perform(get("/api/customer/profile")
+                        .header("Authorization", "Bearer " + VALID_TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.name").value("Ada"))
+                .andExpect(jsonPath("$.email").value("ada@example.com"))
+                .andExpect(jsonPath("$.role").value("CUSTOMER"))
+                .andExpect(jsonPath("$.password").doesNotExist());
+
+        verify(customerProfileService).getProfile("42");
+    }
+
+    @Test
+    void customerCanUpdateOnlyProfileName() throws Exception {
+        whenJwtHasRole(Role.CUSTOMER);
+        when(customerProfileService.updateProfile(
+                        "42", new UpdateCustomerProfileRequest("Ada Lovelace")))
+                .thenReturn(customerProfile("Ada Lovelace"));
+
+        mockMvc.perform(put("/api/customer/profile")
+                        .header("Authorization", "Bearer " + VALID_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Ada Lovelace",
+                                  "id": 99,
+                                  "email": "attacker@example.com",
+                                  "password": "new-password",
+                                  "role": "BUSINESS_OWNER"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.name").value("Ada Lovelace"))
+                .andExpect(jsonPath("$.email").value("ada@example.com"))
+                .andExpect(jsonPath("$.role").value("CUSTOMER"))
+                .andExpect(jsonPath("$.password").doesNotExist());
+
+        verify(customerProfileService).updateProfile(
+                "42", new UpdateCustomerProfileRequest("Ada Lovelace"));
+    }
+
+    @Test
+    void invalidProfileUpdateIsRejectedBeforeCallingService() throws Exception {
+        whenJwtHasRole(Role.CUSTOMER);
+
+        mockMvc.perform(put("/api/customer/profile")
+                        .header("Authorization", "Bearer " + VALID_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": " "
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(customerProfileService);
+    }
+
+    @Test
+    void businessOwnerCannotAccessCustomerProfile() throws Exception {
+        whenJwtHasRole(Role.BUSINESS_OWNER);
+
+        mockMvc.perform(get("/api/customer/profile")
+                        .header("Authorization", "Bearer " + VALID_TOKEN))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(customerProfileService);
+    }
+
+    @Test
+    void unauthenticatedRequestCannotAccessCustomerProfile() throws Exception {
+        mockMvc.perform(get("/api/customer/profile"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(customerProfileService);
+    }
+
+    @Test
+    void missingCustomerProfileReturnsNotFound() throws Exception {
+        whenJwtHasRole(Role.CUSTOMER);
+        when(customerProfileService.getProfile("42"))
+                .thenThrow(new CustomerProfileNotFoundException());
+
+        mockMvc.perform(get("/api/customer/profile")
+                        .header("Authorization", "Bearer " + VALID_TOKEN))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Customer profile not found"));
+    }
+
+    @Test
     void jwtFilterRunsBeforeAuthorizationAndCsrfFilterIsAbsent() {
         List<?> filters = filterChainProxy.getFilters("/api/protected");
         int jwtFilterIndex = indexOfFilter(filters, JwtAuthenticationFilter.class);
@@ -202,11 +309,21 @@ class SecurityConfigurationTest {
                 .thenReturn(Map.of("sub", "42", "role", role.name()));
     }
 
+    private CustomerProfileResponse customerProfile(String name) {
+        return new CustomerProfileResponse(
+                42L,
+                name,
+                "ada@example.com",
+                Role.CUSTOMER,
+                LocalDateTime.parse("2026-01-01T10:00:00"));
+    }
+
     @Configuration
     @EnableWebMvc
     @Import({
         SecurityConfiguration.class,
         AuthController.class,
+        CustomerProfileController.class,
         ProtectedTestController.class
     })
     static class TestConfiguration {
