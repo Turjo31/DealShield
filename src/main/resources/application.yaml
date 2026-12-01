@@ -1,3 +1,8 @@
 spring:
   application:
     name: dealshield
+
+dealshield:
+  jwt:
+    secret-base64: "${DEALSHIELD_JWT_SECRET_BASE64:}"
+    expiration: "${DEALSHIELD_JWT_EXPIRATION:PT15M}"
