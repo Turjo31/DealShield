@@ -15,16 +15,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ant.dealshield.controller.AuthController;
+import com.ant.dealshield.controller.BusinessOwnerProfileController;
 import com.ant.dealshield.controller.CustomerProfileController;
+import com.ant.dealshield.dto.BusinessOwnerProfileResponse;
 import com.ant.dealshield.dto.CustomerProfileResponse;
 import com.ant.dealshield.dto.LoginRequest;
 import com.ant.dealshield.dto.RegistrationRequest;
+import com.ant.dealshield.dto.UpdateBusinessOwnerProfileRequest;
 import com.ant.dealshield.dto.UpdateCustomerProfileRequest;
 import com.ant.dealshield.enums.Role;
+import com.ant.dealshield.exception.BusinessOwnerProfileNotFoundException;
 import com.ant.dealshield.exception.CustomerProfileNotFoundException;
 import com.ant.dealshield.security.JwtAuthenticationFilter;
 import com.ant.dealshield.service.AuthenticationResult;
 import com.ant.dealshield.service.AuthenticationService;
+import com.ant.dealshield.service.BusinessOwnerProfileService;
 import com.ant.dealshield.service.CustomerProfileService;
 import com.ant.dealshield.service.JwtTokenService;
 import com.ant.dealshield.service.JwtValidationService;
@@ -83,6 +88,9 @@ class SecurityConfigurationTest {
 
     @MockitoBean
     private CustomerProfileService customerProfileService;
+
+    @MockitoBean
+    private BusinessOwnerProfileService businessOwnerProfileService;
 
     @BeforeEach
     void setUpMockMvc() {
@@ -285,6 +293,102 @@ class SecurityConfigurationTest {
     }
 
     @Test
+    void businessOwnerCanRetrieveOwnProfileFromAuthenticatedSubject() throws Exception {
+        whenJwtHasRole(Role.BUSINESS_OWNER);
+        when(businessOwnerProfileService.getProfile("42"))
+                .thenReturn(businessOwnerProfile("Ada"));
+
+        mockMvc.perform(get("/api/business-owner/profile")
+                        .header("Authorization", "Bearer " + VALID_TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.name").value("Ada"))
+                .andExpect(jsonPath("$.email").value("ada@example.com"))
+                .andExpect(jsonPath("$.role").value("BUSINESS_OWNER"))
+                .andExpect(jsonPath("$.password").doesNotExist());
+
+        verify(businessOwnerProfileService).getProfile("42");
+    }
+
+    @Test
+    void businessOwnerCanUpdateOnlyProfileName() throws Exception {
+        whenJwtHasRole(Role.BUSINESS_OWNER);
+        when(businessOwnerProfileService.updateProfile(
+                        "42", new UpdateBusinessOwnerProfileRequest("Ada Lovelace")))
+                .thenReturn(businessOwnerProfile("Ada Lovelace"));
+
+        mockMvc.perform(put("/api/business-owner/profile")
+                        .header("Authorization", "Bearer " + VALID_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Ada Lovelace",
+                                  "id": 99,
+                                  "email": "attacker@example.com",
+                                  "password": "new-password",
+                                  "role": "CUSTOMER"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.name").value("Ada Lovelace"))
+                .andExpect(jsonPath("$.email").value("ada@example.com"))
+                .andExpect(jsonPath("$.role").value("BUSINESS_OWNER"))
+                .andExpect(jsonPath("$.password").doesNotExist());
+
+        verify(businessOwnerProfileService).updateProfile(
+                "42", new UpdateBusinessOwnerProfileRequest("Ada Lovelace"));
+    }
+
+    @Test
+    void invalidBusinessOwnerProfileUpdateIsRejectedBeforeCallingService() throws Exception {
+        whenJwtHasRole(Role.BUSINESS_OWNER);
+
+        mockMvc.perform(put("/api/business-owner/profile")
+                        .header("Authorization", "Bearer " + VALID_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": " "
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(businessOwnerProfileService);
+    }
+
+    @Test
+    void customerCannotAccessBusinessOwnerProfile() throws Exception {
+        whenJwtHasRole(Role.CUSTOMER);
+
+        mockMvc.perform(get("/api/business-owner/profile")
+                        .header("Authorization", "Bearer " + VALID_TOKEN))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(businessOwnerProfileService);
+    }
+
+    @Test
+    void unauthenticatedRequestCannotAccessBusinessOwnerProfile() throws Exception {
+        mockMvc.perform(get("/api/business-owner/profile"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(businessOwnerProfileService);
+    }
+
+    @Test
+    void missingBusinessOwnerProfileReturnsNotFound() throws Exception {
+        whenJwtHasRole(Role.BUSINESS_OWNER);
+        when(businessOwnerProfileService.getProfile("42"))
+                .thenThrow(new BusinessOwnerProfileNotFoundException());
+
+        mockMvc.perform(get("/api/business-owner/profile")
+                        .header("Authorization", "Bearer " + VALID_TOKEN))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Business-owner profile not found"));
+    }
+
+    @Test
     void jwtFilterRunsBeforeAuthorizationAndCsrfFilterIsAbsent() {
         List<?> filters = filterChainProxy.getFilters("/api/protected");
         int jwtFilterIndex = indexOfFilter(filters, JwtAuthenticationFilter.class);
@@ -318,11 +422,21 @@ class SecurityConfigurationTest {
                 LocalDateTime.parse("2026-01-01T10:00:00"));
     }
 
+    private BusinessOwnerProfileResponse businessOwnerProfile(String name) {
+        return new BusinessOwnerProfileResponse(
+                42L,
+                name,
+                "ada@example.com",
+                Role.BUSINESS_OWNER,
+                LocalDateTime.parse("2026-01-01T10:00:00"));
+    }
+
     @Configuration
     @EnableWebMvc
     @Import({
         SecurityConfiguration.class,
         AuthController.class,
+        BusinessOwnerProfileController.class,
         CustomerProfileController.class,
         ProtectedTestController.class
     })
