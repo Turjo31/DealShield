@@ -10,7 +10,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.ant.dealshield.config.JwtConfiguration;
+import com.ant.dealshield.enums.Role;
 import com.ant.dealshield.exception.InvalidJwtTokenException;
+import com.ant.dealshield.service.AuthenticationResult;
+import com.ant.dealshield.service.JwtTokenService;
 import com.ant.dealshield.service.JwtValidationService;
 import java.time.Duration;
 import java.time.Instant;
@@ -82,6 +85,31 @@ class JwtAuthenticationFilterTest {
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_BUSINESS_OWNER")));
         assertSame(request, chain.getRequest());
         verify(jwtValidationService).extractClaims(TOKEN);
+    }
+
+    @Test
+    void tokenGeneratedByJwtTokenServiceAuthenticatesThroughRealValidator() throws Exception {
+        SecretKey key = new SecretKeySpec(
+                Base64.getDecoder().decode("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="),
+                "HmacSHA256");
+        JwtConfiguration configuration = new JwtConfiguration();
+        JwtTokenService jwtTokenService = new JwtTokenService(
+                configuration.jwtEncoder(key), Duration.ofMinutes(15));
+        JwtValidationService realValidationService =
+                new JwtValidationService(configuration.jwtDecoder(key));
+        JwtAuthenticationFilter realFilter =
+                new JwtAuthenticationFilter(realValidationService);
+        String token = jwtTokenService.generateToken(
+                new AuthenticationResult(42L, "ada@example.com", Role.BUSINESS_OWNER));
+        MockHttpServletRequest request = requestWithAuthorization("Bearer " + token);
+
+        realFilter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        assertTrue(authentication.isAuthenticated());
+        assertEquals("42", authentication.getName());
+        assertTrue(authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_BUSINESS_OWNER")));
     }
 
     @Test
