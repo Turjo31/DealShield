@@ -128,17 +128,53 @@ class SecurityConfigurationTest {
     }
 
     @Test
-    void validJwtAllowsAccessWithoutCreatingAnHttpSession() throws Exception {
+    void customerRoleCanAccessCustomerEndpointWithoutCreatingSession() throws Exception {
         when(jwtValidationService.extractClaims(VALID_TOKEN))
                 .thenReturn(Map.of("sub", "42", "role", "CUSTOMER"));
 
-        MvcResult result = mockMvc.perform(get("/api/protected")
+        MvcResult result = mockMvc.perform(get("/api/customer/probe")
                         .header("Authorization", "Bearer " + VALID_TOKEN))
                 .andExpect(status().isOk())
                 .andExpect(content().string("42"))
                 .andReturn();
 
         assertNull(result.getRequest().getSession(false));
+    }
+
+    @Test
+    void businessOwnerRoleCanAccessBusinessOwnerEndpoint() throws Exception {
+        whenJwtHasRole(Role.BUSINESS_OWNER);
+
+        mockMvc.perform(get("/api/business-owner/probe")
+                        .header("Authorization", "Bearer " + VALID_TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(content().string("42"));
+    }
+
+    @Test
+    void customerRoleCannotAccessBusinessOwnerEndpoint() throws Exception {
+        whenJwtHasRole(Role.CUSTOMER);
+
+        mockMvc.perform(get("/api/business-owner/probe")
+                        .header("Authorization", "Bearer " + VALID_TOKEN))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void businessOwnerRoleCannotAccessCustomerEndpoint() throws Exception {
+        whenJwtHasRole(Role.BUSINESS_OWNER);
+
+        mockMvc.perform(get("/api/customer/probe")
+                        .header("Authorization", "Bearer " + VALID_TOKEN))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void roleSpecificEndpointsRejectUnauthenticatedRequests() throws Exception {
+        mockMvc.perform(get("/api/customer/probe"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/business-owner/probe"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -161,6 +197,11 @@ class SecurityConfigurationTest {
         return -1;
     }
 
+    private void whenJwtHasRole(Role role) {
+        when(jwtValidationService.extractClaims(VALID_TOKEN))
+                .thenReturn(Map.of("sub", "42", "role", role.name()));
+    }
+
     @Configuration
     @EnableWebMvc
     @Import({
@@ -174,7 +215,10 @@ class SecurityConfigurationTest {
     @RestController
     static class ProtectedTestController {
 
-        @GetMapping("/api/protected")
+        @GetMapping({
+            "/api/customer/probe",
+            "/api/business-owner/probe"
+        })
         String protectedEndpoint(Authentication authentication) {
             return authentication.getName();
         }

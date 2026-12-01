@@ -29,6 +29,10 @@ public class SecurityConfiguration {
                         .requestMatchers(
                                 HttpMethod.POST, "/api/auth/register", "/api/auth/login")
                         .permitAll()
+                        .requestMatchers("/api/customer/**")
+                        .hasRole("CUSTOMER")
+                        .requestMatchers("/api/business-owner/**")
+                        .hasRole("BUSINESS_OWNER")
                         .anyRequest()
                         .authenticated())
                 .exceptionHandling(exceptionHandling -> exceptionHandling
