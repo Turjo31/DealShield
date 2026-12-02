@@ -62,11 +62,10 @@ public class AuthController {
     }
 
     @ExceptionHandler(EmailAlreadyExistsException.class)
-    public ResponseEntity<ProblemDetail> handleEmailAlreadyExists(
-            EmailAlreadyExistsException exception) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.CONFLICT, exception.getMessage());
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    public ResponseEntity<RegistrationResponse> handleEmailAlreadyExists() {
+        // Keep duplicate attempts indistinguishable from successful registration.
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new RegistrationResponse("Registration successful"));
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)

@@ -1,5 +1,6 @@
 package com.ant.dealshield.dto;
 
+import com.ant.dealshield.validation.BcryptPasswordLength;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
@@ -8,5 +9,6 @@ public record LoginRequest(
         @Email(message = "Email must be a valid email address")
         String email,
         @NotBlank(message = "Password must not be blank")
+        @BcryptPasswordLength
         String password) {
 }
