@@ -1,0 +1,173 @@
+package com.ant.dealshield.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.ant.dealshield.dto.TransactionResponse;
+import com.ant.dealshield.entity.PaymentRequest;
+import com.ant.dealshield.entity.Transaction;
+import com.ant.dealshield.entity.User;
+import com.ant.dealshield.enums.PaymentRequestStatus;
+import com.ant.dealshield.enums.Role;
+import com.ant.dealshield.enums.TransactionStatus;
+import com.ant.dealshield.exception.InvalidTransactionStateException;
+import com.ant.dealshield.exception.PaymentRequestNotFoundException;
+import com.ant.dealshield.repository.PaymentRequestRepository;
+import com.ant.dealshield.repository.TransactionRepository;
+import com.ant.dealshield.repository.UserRepository;
+import java.math.BigDecimal;
+import java.util.EnumSet;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+class TransactionServiceTest {
+
+    private final TransactionRepository transactionRepository = mock(TransactionRepository.class);
+    private final PaymentRequestRepository paymentRequestRepository =
+            mock(PaymentRequestRepository.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final TransactionService service = new TransactionService(
+            transactionRepository, paymentRequestRepository, userRepository);
+
+    @Test
+    void customerCreatesTransactionForAcceptedRequest() {
+        User customer = user(20L, Role.CUSTOMER);
+        PaymentRequest request = paymentRequest(PaymentRequestStatus.ACCEPTED);
+        when(userRepository.findById(20L)).thenReturn(Optional.of(customer));
+        when(paymentRequestRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(request));
+        when(transactionRepository.findByPaymentRequestIdAndIdempotencyKey(50L, "retry-1"))
+                .thenReturn(Optional.empty());
+        when(transactionRepository.existsByPaymentRequestIdAndStatusIn(
+                        50L, EnumSet.of(TransactionStatus.CREATED, TransactionStatus.PROCESSING)))
+                .thenReturn(false);
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> {
+            Transaction transaction = invocation.getArgument(0);
+            ReflectionTestUtils.setField(transaction, "id", 100L);
+            return transaction;
+        });
+
+        TransactionCreationResult result = service.create("20", 50L, "retry-1");
+
+        assertTrue(result.created());
+        assertEquals(100L, result.transaction().id());
+        assertEquals(50L, result.transaction().paymentRequestId());
+        assertEquals(new BigDecimal("25.50"), result.transaction().amount());
+        assertEquals("USD", result.transaction().currency());
+        assertEquals(TransactionStatus.CREATED, result.transaction().status());
+    }
+
+    @Test
+    void retryWithSameIdempotencyKeyReturnsExistingTransaction() {
+        User customer = user(20L, Role.CUSTOMER);
+        PaymentRequest request = paymentRequest(PaymentRequestStatus.PAID);
+        Transaction existing = transaction(request, "retry-1", TransactionStatus.SUCCEEDED);
+        ReflectionTestUtils.setField(existing, "id", 100L);
+        when(userRepository.findById(20L)).thenReturn(Optional.of(customer));
+        when(paymentRequestRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(request));
+        when(transactionRepository.findByPaymentRequestIdAndIdempotencyKey(50L, "retry-1"))
+                .thenReturn(Optional.of(existing));
+
+        TransactionCreationResult result = service.create("20", 50L, "retry-1");
+
+        assertFalse(result.created());
+        assertEquals(100L, result.transaction().id());
+        assertEquals(TransactionStatus.SUCCEEDED, result.transaction().status());
+        verify(transactionRepository, never()).save(any(Transaction.class));
+    }
+
+    @Test
+    void cannotCreateTransactionForUnacceptedRequest() {
+        when(userRepository.findById(20L)).thenReturn(Optional.of(user(20L, Role.CUSTOMER)));
+        when(paymentRequestRepository.findByIdForUpdate(50L))
+                .thenReturn(Optional.of(paymentRequest(PaymentRequestStatus.PENDING)));
+        when(transactionRepository.findByPaymentRequestIdAndIdempotencyKey(50L, "retry-1"))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                InvalidTransactionStateException.class,
+                () -> service.create("20", 50L, "retry-1"));
+    }
+
+    @Test
+    void cannotCreateAnotherAttemptWhileOneIsActive() {
+        when(userRepository.findById(20L)).thenReturn(Optional.of(user(20L, Role.CUSTOMER)));
+        when(paymentRequestRepository.findByIdForUpdate(50L))
+                .thenReturn(Optional.of(paymentRequest(PaymentRequestStatus.ACCEPTED)));
+        when(transactionRepository.findByPaymentRequestIdAndIdempotencyKey(50L, "retry-2"))
+                .thenReturn(Optional.empty());
+        when(transactionRepository.existsByPaymentRequestIdAndStatusIn(
+                        50L, EnumSet.of(TransactionStatus.CREATED, TransactionStatus.PROCESSING)))
+                .thenReturn(true);
+
+        assertThrows(
+                InvalidTransactionStateException.class,
+                () -> service.create("20", 50L, "retry-2"));
+    }
+
+    @Test
+    void successfulProviderResultMarksRequestPaidAndCanBeReplayed() {
+        PaymentRequest request = paymentRequest(PaymentRequestStatus.ACCEPTED);
+        Transaction transaction = transaction(request, "retry-1", TransactionStatus.PROCESSING);
+        ReflectionTestUtils.setField(transaction, "id", 100L);
+        when(transactionRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(transaction));
+        when(paymentRequestRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(request));
+        when(transactionRepository.save(transaction)).thenReturn(transaction);
+
+        TransactionResponse response =
+                service.recordProviderOutcome(100L, TransactionStatus.SUCCEEDED);
+        service.recordProviderOutcome(100L, TransactionStatus.SUCCEEDED);
+
+        assertEquals(TransactionStatus.SUCCEEDED, response.status());
+        assertEquals(PaymentRequestStatus.PAID, request.getStatus());
+        verify(paymentRequestRepository).findByIdForUpdate(50L);
+    }
+
+    @Test
+    void customerCannotCreateTransactionForAnotherCustomersRequest() {
+        when(userRepository.findById(21L)).thenReturn(Optional.of(user(21L, Role.CUSTOMER)));
+        when(paymentRequestRepository.findByIdForUpdate(50L))
+                .thenReturn(Optional.of(paymentRequest(PaymentRequestStatus.ACCEPTED)));
+
+        assertThrows(
+                PaymentRequestNotFoundException.class,
+                () -> service.create("21", 50L, "retry-1"));
+    }
+
+    private User user(Long id, Role role) {
+        User user = new User();
+        user.setId(id);
+        user.setRole(role);
+        return user;
+    }
+
+    private PaymentRequest paymentRequest(PaymentRequestStatus status) {
+        PaymentRequest request = new PaymentRequest();
+        request.setId(50L);
+        request.setBusinessOwner(user(10L, Role.BUSINESS_OWNER));
+        request.setCustomer(user(20L, Role.CUSTOMER));
+        request.setAmount(new BigDecimal("25.50"));
+        request.setCurrency("USD");
+        request.setStatus(status);
+        return request;
+    }
+
+    private Transaction transaction(
+            PaymentRequest request, String idempotencyKey, TransactionStatus status) {
+        Transaction transaction = new Transaction(request, idempotencyKey);
+        if (status == TransactionStatus.PROCESSING) {
+            transaction.transitionTo(TransactionStatus.PROCESSING);
+        } else if (status != TransactionStatus.CREATED) {
+            transaction.transitionTo(TransactionStatus.PROCESSING);
+            transaction.transitionTo(status);
+        }
+        return transaction;
+    }
+}
