@@ -1,6 +1,14 @@
 spring:
   application:
     name: dealshield
+  datasource:
+    url: jdbc:postgresql://localhost:5432/dealshield
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
 
 dealshield:
   jwt:
