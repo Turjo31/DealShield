@@ -47,7 +47,7 @@ class AuthControllerTest {
     @Test
     void registerReturnsCreatedWithoutExposingUserData() throws Exception {
         RegistrationRequest request = new RegistrationRequest(
-                "Ada", "ada@example.com", "strong-password");
+                "Ada", "ada@example.com", "strong-password", Role.BUSINESS_OWNER);
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -66,6 +66,60 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.id").doesNotExist());
 
         verify(registrationService).register(request);
+    }
+
+    @Test
+    void registerDefaultsToCustomerWhenRoleIsOmitted() throws Exception {
+        RegistrationRequest request =
+                new RegistrationRequest("Ada", "ada@example.com", "strong-password");
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Ada",
+                                  "email": "ada@example.com",
+                                  "password": "strong-password"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.message").value("Registration successful"));
+
+        verify(registrationService).register(request);
+    }
+
+    @Test
+    void registerRejectsAdminRole() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Ada",
+                                  "email": "ada@example.com",
+                                  "password": "strong-password",
+                                  "role": "ADMIN"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(registrationService);
+    }
+
+    @Test
+    void registerRejectsExplicitNullRole() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Ada",
+                                  "email": "ada@example.com",
+                                  "password": "strong-password",
+                                  "role": null
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(registrationService);
     }
 
     @Test

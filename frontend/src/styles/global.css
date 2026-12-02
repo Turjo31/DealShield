@@ -490,6 +490,12 @@ a {
   box-shadow: 0 9px 18px rgba(69, 100, 222, 0.25);
 }
 
+.primary-button:disabled {
+  transform: none;
+  cursor: wait;
+  opacity: 0.72;
+}
+
 .primary-button span {
   font-size: 17px;
   font-weight: 400;
@@ -547,6 +553,28 @@ a {
   background: #f7f8fc;
   font-size: 11px;
   line-height: 1.5;
+}
+
+.field-error {
+  color: #b8444b;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.field input[aria-invalid="true"] {
+  border-color: #d9868b;
+}
+
+.form-notice-error {
+  border-color: #f1d0d2;
+  color: #9c3d44;
+  background: #fff8f8;
+}
+
+.form-notice-success {
+  border-color: #cde9df;
+  color: #31785e;
+  background: #f4fbf8;
 }
 
 .form-footer {

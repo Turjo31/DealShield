@@ -7,7 +7,7 @@ function LoginPage() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice("Authentication is not connected yet. No information was sent.");
+    setNotice("Login is not connected in this registration update.");
   }
 
   return (
