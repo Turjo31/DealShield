@@ -5,6 +5,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
@@ -45,7 +46,7 @@ class AuthControllerTest {
     }
 
     @Test
-    void registerReturnsCreatedWithoutExposingUserData() throws Exception {
+    void registerReturnsNeutralAcknowledgementWithoutExposingUserData() throws Exception {
         RegistrationRequest request = new RegistrationRequest(
                 "Ada", "ada@example.com", "strong-password", Role.BUSINESS_OWNER);
 
@@ -60,8 +61,9 @@ class AuthControllerTest {
                                   "role": "BUSINESS_OWNER"
                                 }
                                 """))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.message").value("Registration successful"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value(
+                        "Request processed. You can try signing in; if you already have an account, use your existing credentials."))
                 .andExpect(jsonPath("$.password").doesNotExist())
                 .andExpect(jsonPath("$.id").doesNotExist());
 
@@ -82,8 +84,9 @@ class AuthControllerTest {
                                   "password": "strong-password"
                                 }
                                 """))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.message").value("Registration successful"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value(
+                        "Request processed. You can try signing in; if you already have an account, use your existing credentials."));
 
         verify(registrationService).register(request);
     }
@@ -145,7 +148,8 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.email").value("ada@example.com"))
                 .andExpect(jsonPath("$.role").value("BUSINESS_OWNER"))
                 .andExpect(jsonPath("$.password").doesNotExist())
-                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+                .andExpect(jsonPath("$.passwordHash").doesNotExist())
+                .andExpect(header().string("Cache-Control", "no-store"));
 
         verify(authenticationService).authenticate(request);
         verify(jwtTokenService).generateToken(authenticationResult);
@@ -206,8 +210,9 @@ class AuthControllerTest {
                                   "password": "strong-password"
                                 }
                                 """))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.message").value("Registration successful"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value(
+                        "Request processed. You can try signing in; if you already have an account, use your existing credentials."))
                 .andExpect(jsonPath("$.detail").doesNotExist())
                 .andExpect(jsonPath("$.email").doesNotExist());
     }

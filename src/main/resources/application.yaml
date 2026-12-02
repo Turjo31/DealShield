@@ -1,10 +1,12 @@
 spring:
   application:
     name: dealshield
+  profiles:
+    default: local
   datasource:
-    url: jdbc:postgresql://localhost:5432/dealshield
-    username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/dealshield}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
@@ -15,5 +17,5 @@ server:
 
 dealshield:
   jwt:
-    secret-base64: "${DEALSHIELD_JWT_SECRET_BASE64:}"
+    secret-base64: ${DEALSHIELD_JWT_SECRET_BASE64:}
     expiration: "${DEALSHIELD_JWT_EXPIRATION:PT15M}"

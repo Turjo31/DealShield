@@ -4,7 +4,6 @@ import com.ant.dealshield.config.JwtConfiguration;
 import java.time.Duration;
 import java.time.Instant;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
@@ -18,7 +17,7 @@ public class JwtTokenService {
     private final Duration expiration;
 
     public JwtTokenService(
-            @Lazy JwtEncoder jwtEncoder,
+            JwtEncoder jwtEncoder,
             @Value("${dealshield.jwt.expiration:PT15M}") Duration expiration) {
         if (expiration == null || expiration.isZero() || expiration.isNegative()) {
             throw new IllegalArgumentException("JWT expiration must be a positive duration");

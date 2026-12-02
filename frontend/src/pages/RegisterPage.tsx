@@ -55,7 +55,7 @@ function RegisterPage() {
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState<FormErrors>({});
   const [serverError, setServerError] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submissionInProgress = useRef(false);
 
@@ -66,7 +66,7 @@ function RegisterPage() {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
     setServerError("");
-    setSuccessMessage("");
+    setStatusMessage("");
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -76,7 +76,7 @@ function RegisterPage() {
     }
 
     setServerError("");
-    setSuccessMessage("");
+    setStatusMessage("");
     const validationErrors = validate(values);
     setErrors(validationErrors);
     if (
@@ -90,15 +90,13 @@ function RegisterPage() {
     setIsSubmitting(true);
 
     try {
-      await register({
+      const response = await register({
         name: values.name.trim(),
         email: values.email.trim(),
         password: values.password,
         role: values.accountType,
       });
-      setSuccessMessage(
-        "Registration request received. If you already have an account, sign in instead.",
-      );
+      setStatusMessage(response.message);
     } catch (error) {
       if (error instanceof RegistrationApiError) {
         setServerError(error.message);
@@ -224,9 +222,9 @@ function RegisterPage() {
             {serverError}
           </p>
         )}
-        {successMessage && (
-          <p aria-live="polite" className="form-notice form-notice-success" role="status">
-            {successMessage}
+        {statusMessage && (
+          <p aria-live="polite" className="form-notice" role="status">
+            {statusMessage}
           </p>
         )}
         <button
