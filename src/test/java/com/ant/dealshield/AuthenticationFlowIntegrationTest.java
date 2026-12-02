@@ -6,10 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ant.dealshield.dto.LoginRequest;
+import com.ant.dealshield.dto.UpdateBusinessOwnerProfileRequest;
+import com.ant.dealshield.dto.UpdateCustomerProfileRequest;
 import com.ant.dealshield.entity.User;
 import com.ant.dealshield.enums.Role;
 import com.ant.dealshield.repository.UserRepository;
@@ -106,6 +109,50 @@ class AuthenticationFlowIntegrationTest {
                         .header("Authorization", bearer(account.accessToken())))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
+    void customerCanUpdateProfileAndReadSavedChanges() throws Exception {
+        TestAccount account = registerAndLogin(Role.CUSTOMER);
+        String updatedName = "Updated Customer";
+        String requestBody =
+                JSON_MAPPER.writeValueAsString(new UpdateCustomerProfileRequest(updatedName));
+
+        mockMvc.perform(put("/api/customer/profile")
+                        .header("Authorization", bearer(account.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value(updatedName))
+                .andExpect(jsonPath("$.role").value("CUSTOMER"));
+
+        mockMvc.perform(get("/api/customer/profile")
+                        .header("Authorization", bearer(account.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value(updatedName))
+                .andExpect(jsonPath("$.email").value(account.email()));
+    }
+
+    @Test
+    void businessOwnerCanUpdateProfileAndReadSavedChanges() throws Exception {
+        TestAccount account = registerAndLogin(Role.BUSINESS_OWNER);
+        String updatedName = "Updated Business Owner";
+        String requestBody =
+                JSON_MAPPER.writeValueAsString(new UpdateBusinessOwnerProfileRequest(updatedName));
+
+        mockMvc.perform(put("/api/business-owner/profile")
+                        .header("Authorization", bearer(account.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value(updatedName))
+                .andExpect(jsonPath("$.role").value("BUSINESS_OWNER"));
+
+        mockMvc.perform(get("/api/business-owner/profile")
+                        .header("Authorization", bearer(account.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value(updatedName))
+                .andExpect(jsonPath("$.email").value(account.email()));
     }
 
     @Test

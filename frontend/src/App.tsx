@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { RequireRole, PublicOnlyRoute } from "./components/RequireRole";
-import DashboardPage from "./pages/DashboardPage";
+import BusinessOwnerDashboardPage from "./pages/BusinessOwnerDashboardPage";
+import CustomerDashboardPage from "./pages/CustomerDashboardPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import { useAuth } from "./auth/AuthContext";
@@ -45,7 +46,7 @@ function App() {
         path="/customer/dashboard"
         element={
           <RequireRole role="CUSTOMER">
-            <DashboardPage role="CUSTOMER" />
+            <CustomerDashboardPage />
           </RequireRole>
         }
       />
@@ -53,7 +54,7 @@ function App() {
         path="/business-owner/dashboard"
         element={
           <RequireRole role="BUSINESS_OWNER">
-            <DashboardPage role="BUSINESS_OWNER" />
+            <BusinessOwnerDashboardPage />
           </RequireRole>
         }
       />
