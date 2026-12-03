@@ -4,7 +4,6 @@ import com.ant.dealshield.enums.Role;
 import com.ant.dealshield.exception.InvalidJwtTokenException;
 import java.time.Instant;
 import java.util.Map;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
@@ -15,7 +14,7 @@ public class JwtValidationService {
 
     private final JwtDecoder jwtDecoder;
 
-    public JwtValidationService(@Lazy JwtDecoder jwtDecoder) {
+    public JwtValidationService(JwtDecoder jwtDecoder) {
         this.jwtDecoder = jwtDecoder;
     }
 

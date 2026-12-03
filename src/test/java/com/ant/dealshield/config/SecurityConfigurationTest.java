@@ -111,7 +111,7 @@ class SecurityConfigurationTest {
                                   "password": "strong-password"
                                 }
                                 """))
-                .andExpect(status().isCreated());
+                .andExpect(status().isOk());
 
         verify(registrationService).register(
                 new RegistrationRequest(

@@ -8,7 +8,6 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -24,7 +23,6 @@ public class JwtConfiguration {
     private static final int MINIMUM_HMAC_KEY_BYTES = 32;
 
     @Bean
-    @Lazy
     public SecretKey jwtSigningKey(
             @Value("${dealshield.jwt.secret-base64:}") String secretBase64) {
         if (secretBase64 == null || secretBase64.isBlank()) {
@@ -45,13 +43,11 @@ public class JwtConfiguration {
     }
 
     @Bean
-    @Lazy
     public JwtEncoder jwtEncoder(SecretKey jwtSigningKey) {
         return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSigningKey));
     }
 
     @Bean
-    @Lazy
     public JwtDecoder jwtDecoder(SecretKey jwtSigningKey) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSigningKey)
                 .macAlgorithm(SIGNING_ALGORITHM)
