@@ -1,12 +1,15 @@
 package com.ant.dealshield.controller;
 
+import com.ant.dealshield.dto.CreateTransactionRequest;
 import com.ant.dealshield.dto.TransactionResponse;
 import com.ant.dealshield.exception.InvalidTransactionRequestException;
 import com.ant.dealshield.exception.InvalidTransactionStateException;
+import com.ant.dealshield.exception.PaymentGatewayUnavailableException;
 import com.ant.dealshield.exception.PaymentRequestNotFoundException;
 import com.ant.dealshield.exception.TransactionNotFoundException;
 import com.ant.dealshield.service.TransactionCreationResult;
 import com.ant.dealshield.service.TransactionService;
+import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -14,10 +17,12 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -37,9 +42,10 @@ public class TransactionController {
     public ResponseEntity<TransactionResponse> create(
             @PathVariable Long paymentRequestId,
             @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @Valid @RequestBody CreateTransactionRequest paymentDetails,
             Authentication authentication) {
         TransactionCreationResult result = transactionService.create(
-                authentication.getName(), paymentRequestId, idempotencyKey);
+                authentication.getName(), paymentRequestId, idempotencyKey, paymentDetails);
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
                 .path("/api/transactions/{transactionId}")
                 .buildAndExpand(result.transaction().id())
@@ -84,6 +90,26 @@ public class TransactionController {
             InvalidTransactionRequestException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_REQUEST, exception.getMessage());
+        return ResponseEntity.badRequest().body(problem);
+    }
+
+    @ExceptionHandler(PaymentGatewayUnavailableException.class)
+    public ResponseEntity<ProblemDetail> handleGatewayUnavailable(
+            PaymentGatewayUnavailableException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(problem);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ProblemDetail> handleValidationFailure(
+            MethodArgumentNotValidException exception) {
+        List<String> errors = exception.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                .toList();
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, "Request validation failed");
+        problem.setProperty("errors", errors);
         return ResponseEntity.badRequest().body(problem);
     }
 

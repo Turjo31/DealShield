@@ -10,15 +10,19 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.ant.dealshield.dto.CreateTransactionRequest;
 import com.ant.dealshield.dto.TransactionResponse;
 import com.ant.dealshield.entity.PaymentRequest;
 import com.ant.dealshield.entity.Transaction;
 import com.ant.dealshield.entity.User;
+import com.ant.dealshield.enums.PaymentMethod;
 import com.ant.dealshield.enums.PaymentRequestStatus;
 import com.ant.dealshield.enums.Role;
 import com.ant.dealshield.enums.TransactionStatus;
 import com.ant.dealshield.exception.InvalidTransactionStateException;
 import com.ant.dealshield.exception.PaymentRequestNotFoundException;
+import com.ant.dealshield.gateway.PaymentGateway;
+import com.ant.dealshield.gateway.PaymentGatewayResult;
 import com.ant.dealshield.repository.PaymentRequestRepository;
 import com.ant.dealshield.repository.TransactionRepository;
 import com.ant.dealshield.repository.UserRepository;
@@ -34,8 +38,9 @@ class TransactionServiceTest {
     private final PaymentRequestRepository paymentRequestRepository =
             mock(PaymentRequestRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
+    private final PaymentGateway paymentGateway = mock(PaymentGateway.class);
     private final TransactionService service = new TransactionService(
-            transactionRepository, paymentRequestRepository, userRepository);
+            transactionRepository, paymentRequestRepository, userRepository, paymentGateway);
 
     @Test
     void customerCreatesTransactionForAcceptedRequest() {
@@ -48,20 +53,29 @@ class TransactionServiceTest {
         when(transactionRepository.existsByPaymentRequestIdAndStatusIn(
                         50L, EnumSet.of(TransactionStatus.CREATED, TransactionStatus.PROCESSING)))
                 .thenReturn(false);
+        when(paymentGateway.charge(any()))
+                .thenReturn(new PaymentGatewayResult(
+                        TransactionStatus.SUCCEEDED, "sandbox-ref-100", true));
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> {
             Transaction transaction = invocation.getArgument(0);
             ReflectionTestUtils.setField(transaction, "id", 100L);
             return transaction;
         });
 
-        TransactionCreationResult result = service.create("20", 50L, "retry-1");
+        TransactionCreationResult result = service.create(
+                "20", 50L, "retry-1",
+                new CreateTransactionRequest(PaymentMethod.VISA, "sandbox_test_123"));
 
         assertTrue(result.created());
         assertEquals(100L, result.transaction().id());
         assertEquals(50L, result.transaction().paymentRequestId());
         assertEquals(new BigDecimal("25.50"), result.transaction().amount());
         assertEquals("USD", result.transaction().currency());
-        assertEquals(TransactionStatus.CREATED, result.transaction().status());
+        assertEquals(PaymentMethod.VISA, result.transaction().paymentMethod());
+        assertEquals("sandbox-ref-100", result.transaction().providerReference());
+        assertTrue(result.transaction().simulated());
+        assertEquals(TransactionStatus.SUCCEEDED, result.transaction().status());
+        assertEquals(PaymentRequestStatus.PAID, request.getStatus());
     }
 
     @Test
@@ -75,12 +89,15 @@ class TransactionServiceTest {
         when(transactionRepository.findByPaymentRequestIdAndIdempotencyKey(50L, "retry-1"))
                 .thenReturn(Optional.of(existing));
 
-        TransactionCreationResult result = service.create("20", 50L, "retry-1");
+        TransactionCreationResult result = service.create(
+                "20", 50L, "retry-1",
+                new CreateTransactionRequest(PaymentMethod.VISA, "sandbox_test_123"));
 
         assertFalse(result.created());
         assertEquals(100L, result.transaction().id());
         assertEquals(TransactionStatus.SUCCEEDED, result.transaction().status());
         verify(transactionRepository, never()).save(any(Transaction.class));
+        verify(paymentGateway, never()).charge(any());
     }
 
     @Test
@@ -93,7 +110,9 @@ class TransactionServiceTest {
 
         assertThrows(
                 InvalidTransactionStateException.class,
-                () -> service.create("20", 50L, "retry-1"));
+                () -> service.create(
+                        "20", 50L, "retry-1",
+                        new CreateTransactionRequest(PaymentMethod.VISA, "sandbox_test_123")));
     }
 
     @Test
@@ -109,7 +128,9 @@ class TransactionServiceTest {
 
         assertThrows(
                 InvalidTransactionStateException.class,
-                () -> service.create("20", 50L, "retry-2"));
+                () -> service.create(
+                        "20", 50L, "retry-2",
+                        new CreateTransactionRequest(PaymentMethod.VISA, "sandbox_test_123")));
     }
 
     @Test
@@ -138,7 +159,9 @@ class TransactionServiceTest {
 
         assertThrows(
                 PaymentRequestNotFoundException.class,
-                () -> service.create("21", 50L, "retry-1"));
+                () -> service.create(
+                        "21", 50L, "retry-1",
+                        new CreateTransactionRequest(PaymentMethod.VISA, "sandbox_test_123")));
     }
 
     private User user(Long id, Role role) {
@@ -161,7 +184,7 @@ class TransactionServiceTest {
 
     private Transaction transaction(
             PaymentRequest request, String idempotencyKey, TransactionStatus status) {
-        Transaction transaction = new Transaction(request, idempotencyKey);
+        Transaction transaction = new Transaction(request, PaymentMethod.VISA, idempotencyKey);
         if (status == TransactionStatus.PROCESSING) {
             transaction.transitionTo(TransactionStatus.PROCESSING);
         } else if (status != TransactionStatus.CREATED) {

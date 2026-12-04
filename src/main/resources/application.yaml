@@ -11,6 +11,8 @@ spring:
       ddl-auto: update
 
 dealshield:
+  payment:
+    gateway-mode: ${DEALSHIELD_PAYMENT_GATEWAY_MODE:disabled}
   jwt:
     secret-base64: "${DEALSHIELD_JWT_SECRET_BASE64:}"
     expiration: "${DEALSHIELD_JWT_EXPIRATION:PT15M}"

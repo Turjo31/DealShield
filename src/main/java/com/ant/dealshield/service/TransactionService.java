@@ -1,9 +1,11 @@
 package com.ant.dealshield.service;
 
+import com.ant.dealshield.dto.CreateTransactionRequest;
 import com.ant.dealshield.dto.TransactionResponse;
 import com.ant.dealshield.entity.PaymentRequest;
 import com.ant.dealshield.entity.Transaction;
 import com.ant.dealshield.entity.User;
+import com.ant.dealshield.enums.PaymentMethod;
 import com.ant.dealshield.enums.PaymentRequestStatus;
 import com.ant.dealshield.enums.Role;
 import com.ant.dealshield.enums.TransactionStatus;
@@ -11,6 +13,9 @@ import com.ant.dealshield.exception.InvalidTransactionRequestException;
 import com.ant.dealshield.exception.InvalidTransactionStateException;
 import com.ant.dealshield.exception.PaymentRequestNotFoundException;
 import com.ant.dealshield.exception.TransactionNotFoundException;
+import com.ant.dealshield.gateway.PaymentChargeRequest;
+import com.ant.dealshield.gateway.PaymentGateway;
+import com.ant.dealshield.gateway.PaymentGatewayResult;
 import com.ant.dealshield.repository.PaymentRequestRepository;
 import com.ant.dealshield.repository.TransactionRepository;
 import com.ant.dealshield.repository.UserRepository;
@@ -31,21 +36,28 @@ public class TransactionService {
     private final TransactionRepository transactionRepository;
     private final PaymentRequestRepository paymentRequestRepository;
     private final UserRepository userRepository;
+    private final PaymentGateway paymentGateway;
 
     public TransactionService(
             TransactionRepository transactionRepository,
             PaymentRequestRepository paymentRequestRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            PaymentGateway paymentGateway) {
         this.transactionRepository = transactionRepository;
         this.paymentRequestRepository = paymentRequestRepository;
         this.userRepository = userRepository;
+        this.paymentGateway = paymentGateway;
     }
 
     @Transactional
     public TransactionCreationResult create(
-            String authenticatedSubject, Long paymentRequestId, String idempotencyKey) {
+            String authenticatedSubject,
+            Long paymentRequestId,
+            String idempotencyKey,
+            CreateTransactionRequest paymentDetails) {
         User customer = findActor(authenticatedSubject, Role.CUSTOMER);
         validateIdempotencyKey(idempotencyKey);
+        validatePaymentDetails(paymentDetails);
         PaymentRequest paymentRequest = paymentRequestRepository
                 .findByIdForUpdate(paymentRequestId)
                 .filter(request -> request.getCustomer().getId().equals(customer.getId()))
@@ -55,6 +67,10 @@ public class TransactionService {
                 transactionRepository.findByPaymentRequestIdAndIdempotencyKey(
                         paymentRequestId, idempotencyKey);
         if (existingTransaction.isPresent()) {
+            if (existingTransaction.get().getPaymentMethod() != paymentDetails.paymentMethod()) {
+                throw new InvalidTransactionRequestException(
+                        "Idempotency-Key was already used with a different payment method");
+            }
             return new TransactionCreationResult(toResponse(existingTransaction.get()), false);
         }
         if (paymentRequest.getStatus() != PaymentRequestStatus.ACCEPTED) {
@@ -67,7 +83,31 @@ public class TransactionService {
                     "A transaction attempt is already in progress");
         }
 
-        Transaction transaction = new Transaction(paymentRequest, idempotencyKey);
+        Transaction transaction =
+                new Transaction(paymentRequest, paymentDetails.paymentMethod(), idempotencyKey);
+        transaction = transactionRepository.save(transaction);
+        transaction.transitionTo(TransactionStatus.PROCESSING);
+
+        PaymentGatewayResult gatewayResult = paymentGateway.charge(new PaymentChargeRequest(
+                paymentDetails.paymentMethod(),
+                paymentDetails.sandboxToken(),
+                transaction.getAmount(),
+                transaction.getCurrency(),
+                idempotencyKey));
+        if (gatewayResult == null
+                || gatewayResult.status() == null
+                || gatewayResult.status() == TransactionStatus.CREATED) {
+            throw new InvalidTransactionStateException(
+                    "Payment gateway returned an invalid transaction outcome");
+        }
+        if (gatewayResult.status() != TransactionStatus.PROCESSING) {
+            transaction.transitionTo(gatewayResult.status());
+        }
+        transaction.setProviderReference(gatewayResult.providerReference());
+        transaction.setSimulated(gatewayResult.simulated());
+        if (gatewayResult.status() == TransactionStatus.SUCCEEDED) {
+            paymentRequest.setStatus(PaymentRequestStatus.PAID);
+        }
         return new TransactionCreationResult(
                 toResponse(transactionRepository.save(transaction)), true);
     }
@@ -168,12 +208,25 @@ public class TransactionService {
         }
     }
 
+    private void validatePaymentDetails(CreateTransactionRequest paymentDetails) {
+        if (paymentDetails == null
+                || paymentDetails.paymentMethod() == null
+                || paymentDetails.sandboxToken() == null
+                || !paymentDetails.sandboxToken().matches("sandbox_test_[A-Za-z0-9_-]{1,96}")) {
+            throw new InvalidTransactionRequestException(
+                    "A supported payment method and synthetic sandbox token are required");
+        }
+    }
+
     private TransactionResponse toResponse(Transaction transaction) {
         return new TransactionResponse(
                 transaction.getId(),
                 transaction.getPaymentRequest().getId(),
                 transaction.getAmount(),
                 transaction.getCurrency(),
+                transaction.getPaymentMethod(),
+                transaction.getProviderReference(),
+                Boolean.TRUE.equals(transaction.getSimulated()),
                 transaction.getStatus(),
                 transaction.getCreatedAt(),
                 transaction.getUpdatedAt());

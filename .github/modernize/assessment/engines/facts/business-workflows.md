@@ -1,6 +1,6 @@
 # Core Business Workflows
 
-DealShield lets business owners request payments from customers. Payment-request acceptance records customer consent; the Transaction lifecycle stores individual payment attempts separately. The API and persistence model are implemented, while payment-provider integration remains future work.
+DealShield lets business owners request payments from customers. Payment-request acceptance records customer consent; each Transaction stores a separate payment attempt. A local sandbox gateway can simulate payment success for bKash, Nagad, Visa, and Mastercard without connecting to a provider or moving money.
 
 ## Domain Entities
 
@@ -15,9 +15,9 @@ DealShield lets business owners request payments from customers. Payment-request
 | Service | Domain Context | Owned Entities | External Dependencies |
 |---|---|---|---|
 | PaymentRequestService | Payment Request Management | PaymentRequest | UserRepository for participant identity; PaymentRequestRepository for persistence. |
-| TransactionService | Payment Processing | Transaction | PaymentRequestRepository and TransactionRepository; a payment-provider adapter is not yet implemented. |
+| TransactionService | Payment Processing | Transaction | PaymentRequestRepository, TransactionRepository, and the selected PaymentGateway strategy. |
 
-The application currently has a single service boundary and shared persistence. Transaction creation and reads are implemented. Provider communication and callbacks are not implemented; TransactionService exposes an internal outcome-recording operation for a future verified provider adapter.
+The application currently has a single service boundary and shared persistence. PaymentGateway selects either the local sandbox simulator or a disabled implementation. No real provider communication or callbacks are implemented; the internal outcome-recording operation is reserved for a future verified provider adapter.
 
 ## Primary Workflows
 
@@ -25,15 +25,15 @@ The application currently has a single service boundary and shared persistence. 
 
 1. A business owner submits `POST /api/payment-requests`. The current controller validates the request body; PaymentRequestService verifies the owner's role and that the target user is a customer, then stores a `PENDING` request.
 2. The customer reviews their received requests and accepts, declines, or waits. The current service locks the request for update, checks ownership and `PENDING` status, and then changes it to `ACCEPTED`, `DECLINED`, or `CANCELLED`. Acceptance records consent only; it does not mean money has moved.
-3. The customer creates a Transaction resource for an accepted request. The service verifies customer ownership, serializes creation on the PaymentRequest, snapshots amount and currency, and stores the attempt as `CREATED`.
-4. The customer and business owner can read the Transaction or list attempts for their PaymentRequest. The current API does not advance Transaction status because no payment provider is connected.
-5. **Future provider integration:** A verified provider result advances the attempt to `PROCESSING`, `SUCCEEDED`, `FAILED`, or `CANCELLED`. Success marks the PaymentRequest `PAID`; a confirmed failure or cancellation permits a new attempt. Unknown outcomes must remain in `PROCESSING` until reconciled.
+3. The customer creates a Transaction resource for an accepted request, choosing `BKASH`, `NAGAD`, `VISA`, or `MASTERCARD` and sending a synthetic `sandbox_...` token. The service verifies ownership, serializes attempts, snapshots amount and currency, and stores the attempt as `CREATED`.
+4. When `DEALSHIELD_PAYMENT_GATEWAY_MODE=sandbox`, the dummy gateway accepts the synthetic token without checking or receiving card credentials, returns a generated sandbox reference, and immediately completes `CREATED -> PROCESSING -> SUCCEEDED`. The Transaction response includes `simulated: true`; the PaymentRequest is atomically marked `PAID`.
+5. When gateway mode is disabled (the default), creation returns HTTP 503 and the database transaction rolls back. The customer and business owner can read successful Transaction resources or list attempts.
 
-Transaction entry points follow resource semantics: `POST /api/payment-requests/{id}/transactions` creates an attempt, `GET /api/transactions/{id}` reads its representation, and `GET /api/payment-requests/{id}/transactions` lists attempts. Creation requires an `Idempotency-Key`; replay returns the existing resource. Clients cannot directly set a Transaction's status.
+Transaction entry points follow resource semantics: `POST /api/payment-requests/{id}/transactions` creates and processes an attempt, `GET /api/transactions/{id}` reads its representation, and `GET /api/payment-requests/{id}/transactions` lists attempts. The create request carries a payment method and synthetic sandbox token, and requires an `Idempotency-Key`; replay returns the existing resource without charging again. Clients cannot directly set a Transaction's status.
 
 ## Cross-Service Data Flows
 
-There are no cross-service calls in the current code. The future flow is TransactionService to a payment-provider adapter. Verified provider results or reconciliation will update the persisted Transaction through the same transition rules; the application must authenticate callbacks, make processing idempotent, and retain provider references to reconcile unknown outcomes.
+There are no cross-service calls in the current code. The sandbox gateway is a local simulator and never contacts payment networks or mobile-money providers. A future real provider adapter must authenticate callbacks, make processing idempotent, and retain provider references to reconcile unknown outcomes.
 
 ## Business Workflow Sequence
 
@@ -45,7 +45,7 @@ sequenceDiagram
     participant API as "DealShield API"
     participant RequestSvc as "Payment Request Service"
     participant TxSvc as "Transaction Service"
-    participant Provider as "Payment Provider (future)"
+    participant Gateway as "Sandbox Payment Gateway"
     participant DB as "Database"
 
     Owner->>API: Create payment request
@@ -65,21 +65,16 @@ sequenceDiagram
     Customer->>API: Create transaction attempt with idempotency key
     API->>TxSvc: Validate accepted request and ownership
     TxSvc->>DB: Save Transaction as CREATED
-    TxSvc-->>API: CREATED Transaction representation
-    API-->>Customer: 201 Created with transaction URI
-
-    opt Future provider integration
-        TxSvc->>Provider: Submit payment attempt
-        alt Provider confirms payment
-            Provider-->>TxSvc: Verified success result
-            TxSvc->>DB: Set Transaction SUCCEEDED and request PAID
-        else Provider confirms failure or cancellation
-            Provider-->>TxSvc: Verified failure or cancellation
-            TxSvc->>DB: Set terminal attempt status
-        else Provider outcome is pending or unknown
-            Provider-->>TxSvc: No final result yet
-            TxSvc->>DB: Keep Transaction PROCESSING
-        end
+    alt Sandbox mode enabled
+        TxSvc->>Gateway: Simulate charge using method and sandbox token
+        Gateway-->>TxSvc: Simulated SUCCEEDED with sandbox reference
+        TxSvc->>DB: Set Transaction SUCCEEDED and request PAID
+        TxSvc-->>API: Successful Transaction representation
+        API-->>Customer: 201 Created with transaction URI
+    else Gateway disabled
+        TxSvc->>DB: Roll back unprocessed attempt
+        TxSvc-->>API: Payment processing unavailable
+        API-->>Customer: 503 Service Unavailable
     end
 ```
 
@@ -104,8 +99,8 @@ The PaymentRequest lifecycle now includes the settlement transition:
 
 | Current state | Allowed next state | Meaning |
 |---|---|---|
-| `CREATED` | `PROCESSING`, `SUCCEEDED`, `FAILED`, `CANCELLED` | Attempt persisted; provider submission may be pending or may return a definitive result immediately. |
-| `PROCESSING` | `SUCCEEDED`, `FAILED`, `CANCELLED` | Provider has returned a verified final result. Cancellation is allowed only after provider confirmation. |
+| `CREATED` | `PROCESSING`, `SUCCEEDED`, `FAILED`, `CANCELLED` | Attempt persisted; a gateway may return a processing or definitive result. |
+| `PROCESSING` | `SUCCEEDED`, `FAILED`, `CANCELLED` | Gateway has returned a final result; sandbox success is explicitly simulated. Cancellation is allowed only after provider confirmation. |
 | `SUCCEEDED` | None in the initial scope | Terminal settled payment. A future refund workflow should be modeled explicitly, not by rewriting this result. |
 | `FAILED` | None | Terminal attempt; a retry creates a new Transaction. |
 | `CANCELLED` | None | Terminal attempt; a retry creates a new Transaction if the request remains payable. |
@@ -115,16 +110,19 @@ The PaymentRequest lifecycle now includes the settlement transition:
 - Use a unique idempotency key scoped to the authenticated customer and operation. Replays return the original result and must not submit another charge.
 - Permit multiple attempts only sequentially: do not create another while one attempt is `CREATED` or `PROCESSING`; retry only after a provider-confirmed `FAILED` or `CANCELLED` result. Keep unknown outcomes in `PROCESSING` and reconcile them instead of risking another charge.
 - When a Transaction reaches `SUCCEEDED`, atomically mark its PaymentRequest `PAID` and prevent further attempts. This uses the `ACCEPTED -> PAID` PaymentRequest transition; settlement is serialized per request.
-- Keep provider status mapping behind a provider adapter. Treat timeouts as unknown/`PROCESSING`, not `FAILED`; reconcile before allowing a potentially duplicate charge.
-- Centralize allowed transitions in a domain transition policy (State pattern/state machine), and apply it to API actions and provider callbacks. Reject invalid transitions with HTTP 409.
-- API callers may create attempts and read Transaction representations; only the internal provider-outcome operation may finalize status. It is not exposed as an unauthenticated REST endpoint.
+- The sandbox gateway accepts only synthetic tokens matching `sandbox_test_[A-Za-z0-9_-]{1,96}`. It simulates success and generates a sandbox reference; it does not verify payment credentials or move money.
+- Raw card numbers, CVV values, and wallet credentials are not part of the request contract and are never read, persisted, logged, or returned. The synthetic token is transient, redacted from its `toString`, and is not included in the Transaction response.
+- Sandbox mode is explicitly enabled with `DEALSHIELD_PAYMENT_GATEWAY_MODE=sandbox`; the default mode is disabled and returns HTTP 503 rather than creating a misleading paid transaction.
+- Keep any future real-provider status mapping behind a provider adapter. Treat timeouts as unknown/`PROCESSING`, not `FAILED`; reconcile before allowing a potentially duplicate charge.
+- Centralize allowed transitions in a domain transition policy (State pattern/state machine), and apply it to sandbox results and future provider callbacks. Reject invalid transitions with HTTP 409.
+- API callers may create attempts and read Transaction representations; only trusted gateway/service code can finalize status. Clients cannot submit a status directly.
 - Do not store card or bank credentials in Transaction records. Store provider references and safe diagnostic details only.
 
-Payment-provider contract, authorization/capture timing, callback authentication, and refund policy remain future decisions. The current API creates attempts in `CREATED` and does not submit charges or expose provider outcomes. Refund states and endpoints are intentionally excluded until those policies are defined.
+The sandbox gateway is not a real bKash, Nagad, Visa, or Mastercard integration and must not be used to represent production settlement. Real-provider contracts, authorization/capture timing, callback authentication, and refund policy remain future decisions. Refund states and endpoints are intentionally excluded until those policies are defined.
 
 ### Cross-cutting concerns
 
 - Keep request acceptance and Transaction creation in separate transactional operations: customer consent is not proof of settlement.
-- Persist a Transaction before contacting the provider. Use idempotent provider requests and durable reconciliation for failures between provider submission and local persistence.
+- The sandbox gateway is a local call; no provider request or callback is made. For a future real integration, use an outbox or equivalent durable flow so provider calls and local state cannot silently diverge.
 - Authenticate customer actions and verify ownership at the service boundary. Authenticate provider callbacks independently; do not rely on the caller's submitted status.
 - Record an auditable history of state changes, provider references, timestamps, and safe failure codes. Never expose sensitive provider payloads or credentials in API responses.

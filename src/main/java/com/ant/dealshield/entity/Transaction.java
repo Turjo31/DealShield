@@ -1,5 +1,6 @@
 package com.ant.dealshield.entity;
 
+import com.ant.dealshield.enums.PaymentMethod;
 import com.ant.dealshield.enums.TransactionStatus;
 import com.ant.dealshield.exception.InvalidTransactionStateException;
 import jakarta.persistence.Column;
@@ -45,6 +46,16 @@ public class Transaction {
     @Column(nullable = false, length = 3)
     private String currency;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", length = 16)
+    private PaymentMethod paymentMethod;
+
+    @Column(name = "provider_reference", length = 128)
+    private String providerReference;
+
+    @Column(name = "simulated")
+    private Boolean simulated = Boolean.FALSE;
+
     @Column(name = "idempotency_key", nullable = false, length = 128)
     private String idempotencyKey;
 
@@ -58,12 +69,22 @@ public class Transaction {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
-    public Transaction(PaymentRequest paymentRequest, String idempotencyKey) {
+    public Transaction(
+            PaymentRequest paymentRequest, PaymentMethod paymentMethod, String idempotencyKey) {
         this.paymentRequest = paymentRequest;
         this.amount = paymentRequest.getAmount();
         this.currency = paymentRequest.getCurrency();
+        this.paymentMethod = paymentMethod;
         this.idempotencyKey = idempotencyKey;
         this.status = TransactionStatus.CREATED;
+    }
+
+    public void setProviderReference(String providerReference) {
+        this.providerReference = providerReference;
+    }
+
+    public void setSimulated(boolean simulated) {
+        this.simulated = simulated;
     }
 
     public void transitionTo(TransactionStatus nextStatus) {
