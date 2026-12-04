@@ -75,13 +75,13 @@ class TransactionServiceTest {
         assertEquals("sandbox-ref-100", result.transaction().providerReference());
         assertTrue(result.transaction().simulated());
         assertEquals(TransactionStatus.SUCCEEDED, result.transaction().status());
-        assertEquals(PaymentRequestStatus.PAID, request.getStatus());
+        assertEquals(PaymentRequestStatus.ESCROWED, request.getStatus());
     }
 
     @Test
     void retryWithSameIdempotencyKeyReturnsExistingTransaction() {
         User customer = user(20L, Role.CUSTOMER);
-        PaymentRequest request = paymentRequest(PaymentRequestStatus.PAID);
+        PaymentRequest request = paymentRequest(PaymentRequestStatus.ESCROWED);
         Transaction existing = transaction(request, "retry-1", TransactionStatus.SUCCEEDED);
         ReflectionTestUtils.setField(existing, "id", 100L);
         when(userRepository.findById(20L)).thenReturn(Optional.of(customer));
@@ -147,8 +147,43 @@ class TransactionServiceTest {
         service.recordProviderOutcome(100L, TransactionStatus.SUCCEEDED);
 
         assertEquals(TransactionStatus.SUCCEEDED, response.status());
-        assertEquals(PaymentRequestStatus.PAID, request.getStatus());
+        assertEquals(PaymentRequestStatus.ESCROWED, request.getStatus());
         verify(paymentRequestRepository).findByIdForUpdate(50L);
+    }
+
+    @Test
+    void customerReleasesEscrowOnlyAfterBusinessOwnerMarksDelivery() {
+        User customer = user(20L, Role.CUSTOMER);
+        PaymentRequest request = paymentRequest(PaymentRequestStatus.DELIVERED);
+        Transaction transaction = transaction(request, "retry-1", TransactionStatus.SUCCEEDED);
+        ReflectionTestUtils.setField(transaction, "id", 100L);
+        when(userRepository.findById(20L)).thenReturn(Optional.of(customer));
+        when(paymentRequestRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(request));
+        when(transactionRepository
+                        .findFirstByPaymentRequestIdAndStatusOrderByCreatedAtDesc(
+                                50L, TransactionStatus.SUCCEEDED))
+                .thenReturn(Optional.of(transaction));
+        when(transactionRepository.save(transaction)).thenReturn(transaction);
+
+        TransactionResponse response = service.releaseEscrow("20", 50L);
+
+        assertEquals(TransactionStatus.RELEASED, response.status());
+        assertEquals(PaymentRequestStatus.RELEASED, request.getStatus());
+        verify(paymentRequestRepository).save(request);
+    }
+
+    @Test
+    void customerCannotReleaseEscrowBeforeDelivery() {
+        when(userRepository.findById(20L)).thenReturn(Optional.of(user(20L, Role.CUSTOMER)));
+        when(paymentRequestRepository.findByIdForUpdate(50L))
+                .thenReturn(Optional.of(paymentRequest(PaymentRequestStatus.ESCROWED)));
+
+        assertThrows(
+                InvalidTransactionStateException.class,
+                () -> service.releaseEscrow("20", 50L));
+        verify(transactionRepository, never())
+                .findFirstByPaymentRequestIdAndStatusOrderByCreatedAtDesc(
+                        50L, TransactionStatus.SUCCEEDED);
     }
 
     @Test

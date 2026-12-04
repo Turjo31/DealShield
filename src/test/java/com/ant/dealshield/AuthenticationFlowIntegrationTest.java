@@ -15,7 +15,10 @@ import com.ant.dealshield.dto.UpdateBusinessOwnerProfileRequest;
 import com.ant.dealshield.dto.UpdateCustomerProfileRequest;
 import com.ant.dealshield.entity.User;
 import com.ant.dealshield.enums.Role;
+import com.ant.dealshield.repository.PaymentRequestRepository;
+import com.ant.dealshield.repository.TransactionRepository;
 import com.ant.dealshield.repository.UserRepository;
+import java.math.BigDecimal;
 import com.ant.dealshield.service.JwtValidationService;
 import java.security.SecureRandom;
 import java.util.Base64;
@@ -54,6 +57,12 @@ class AuthenticationFlowIntegrationTest {
     private UserRepository userRepository;
 
     @Autowired
+    private PaymentRequestRepository paymentRequestRepository;
+
+    @Autowired
+    private TransactionRepository transactionRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -62,10 +71,13 @@ class AuthenticationFlowIntegrationTest {
     @DynamicPropertySource
     static void configureJwtKey(DynamicPropertyRegistry registry) {
         registry.add("dealshield.jwt.secret-base64", () -> TEST_JWT_SECRET);
+        registry.add("dealshield.payment.gateway-mode", () -> "sandbox");
     }
 
     @BeforeEach
     void clearTestDatabase() {
+        transactionRepository.deleteAll();
+        paymentRequestRepository.deleteAll();
         userRepository.deleteAll();
     }
 
@@ -230,8 +242,80 @@ class AuthenticationFlowIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void emailRequestRegistrationAndSimulatedEscrowLifecycleWorkEndToEnd() throws Exception {
+        TestAccount owner = registerAndLogin(Role.BUSINESS_OWNER);
+        String customerEmail = uniqueEmail();
+        String requestBody = JSON_MAPPER.writeValueAsString(Map.of(
+                "customerEmail", customerEmail,
+                "title", "Website delivery",
+                "description", "Landing page work",
+                "amount", new BigDecimal("25.50"),
+                "currency", "USD"));
+
+        MvcResult createdRequest = mockMvc.perform(post("/api/payment-requests")
+                        .header("Authorization", bearer(owner.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.customerEmail").value(customerEmail))
+                .andReturn();
+        JsonNode pendingRequest =
+                JSON_MAPPER.readTree(createdRequest.getResponse().getContentAsString());
+        long requestId = pendingRequest.path("id").asLong();
+        assertTrue(pendingRequest.path("customerId").isNull());
+
+        TestAccount customer = registerAndLogin(Role.CUSTOMER, customerEmail);
+        mockMvc.perform(get("/api/payment-requests/received")
+                        .header("Authorization", bearer(customer.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(requestId))
+                .andExpect(jsonPath("$[0].status").value("PENDING"));
+
+        mockMvc.perform(post("/api/payment-requests/{requestId}/accept", requestId)
+                        .header("Authorization", bearer(customer.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+
+        mockMvc.perform(post("/api/payment-requests/{requestId}/transactions", requestId)
+                        .header("Authorization", bearer(customer.accessToken()))
+                        .header("Idempotency-Key", "lifecycle-" + UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "paymentMethod": "VISA",
+                                  "sandboxToken": "sandbox_test_checkout"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.simulated").value(true));
+
+        mockMvc.perform(post("/api/payment-requests/{requestId}/deliver", requestId)
+                        .header("Authorization", bearer(owner.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DELIVERED"));
+
+        mockMvc.perform(post("/api/payment-requests/{requestId}/release", requestId)
+                        .header("Authorization", bearer(customer.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RELEASED"))
+                .andExpect(jsonPath("$.simulated").value(true));
+
+        mockMvc.perform(get("/api/transactions")
+                        .header("Authorization", bearer(customer.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].paymentRequestId").value(requestId))
+                .andExpect(jsonPath("$[0].status").value("RELEASED"));
+    }
+
     private TestAccount registerAndLogin(Role role) throws Exception {
-        String email = uniqueEmail();
+        return registerAndLogin(role, uniqueEmail());
+    }
+
+    private TestAccount registerAndLogin(Role role, String email) throws Exception {
         String submittedEmail = email.toUpperCase(Locale.ROOT);
         String password = uniquePassword();
         MvcResult registration = register(submittedEmail, "Integration User", password, role);

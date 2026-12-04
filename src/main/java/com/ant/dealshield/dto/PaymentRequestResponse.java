@@ -7,7 +7,10 @@ import java.time.LocalDateTime;
 public record PaymentRequestResponse(
         Long id,
         Long businessOwnerId,
+        String businessOwnerName,
+        String businessOwnerEmail,
         Long customerId,
+        String customerEmail,
         String title,
         String description,
         BigDecimal amount,

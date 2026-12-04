@@ -6,5 +6,7 @@ spring:
     driver-class-name: org.h2.Driver
 
 dealshield:
+  payment:
+    gateway-mode: sandbox
   jwt:
     secret-base64: "${DEALSHIELD_JWT_SECRET_BASE64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}"

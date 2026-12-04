@@ -1,6 +1,7 @@
 package com.ant.dealshield.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -84,6 +85,29 @@ class AdminManagementServiceTest {
         assertEquals("customer@example.com", transactions.get(0).customerEmail());
         assertEquals("owner@example.com", transactions.get(0).businessOwnerEmail());
         assertEquals(true, transactions.get(0).simulated());
+    }
+
+    @Test
+    void includesUnregisteredRequestEmailWithoutCustomerDetails() {
+        User businessOwner = user(10L, "owner@example.com", Role.BUSINESS_OWNER);
+        PaymentRequest paymentRequest = new PaymentRequest();
+        paymentRequest.setId(31L);
+        paymentRequest.setBusinessOwner(businessOwner);
+        paymentRequest.setRecipientEmail("future-customer@example.com");
+        paymentRequest.setTitle("Order");
+        paymentRequest.setAmount(new BigDecimal("25.50"));
+        paymentRequest.setCurrency("USD");
+        paymentRequest.setStatus(PaymentRequestStatus.PENDING);
+
+        when(paymentRequestRepository.findAll(any(Sort.class)))
+                .thenReturn(List.of(paymentRequest));
+
+        AdminPaymentRequestResponse response =
+                adminManagementService.getPaymentRequests().get(0);
+
+        assertNull(response.customerId());
+        assertNull(response.customerName());
+        assertEquals("future-customer@example.com", response.customerEmail());
     }
 
     private User user(Long id, String email, Role role) {

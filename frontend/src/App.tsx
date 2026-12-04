@@ -9,6 +9,9 @@ import CustomerDashboardPage from "./pages/CustomerDashboardPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import AdminDashboardPage from "./pages/AdminDashboardPage";
+import CustomerPaymentRequestsPage from "./pages/CustomerPaymentRequestsPage";
+import CustomerTransactionsPage from "./pages/CustomerTransactionsPage";
+import BusinessOwnerPaymentRequestsPage from "./pages/BusinessOwnerPaymentRequestsPage";
 import { useAuth } from "./auth/AuthContext";
 
 function HomeRedirect() {
@@ -52,10 +55,34 @@ function App() {
         }
       />
       <Route
+        path="/customer/payment-requests"
+        element={
+          <RequireRole role="CUSTOMER">
+            <CustomerPaymentRequestsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/customer/transactions"
+        element={
+          <RequireRole role="CUSTOMER">
+            <CustomerTransactionsPage />
+          </RequireRole>
+        }
+      />
+      <Route
         path="/business-owner/dashboard"
         element={
           <RequireRole role="BUSINESS_OWNER">
             <BusinessOwnerDashboardPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/business-owner/payment-requests"
+        element={
+          <RequireRole role="BUSINESS_OWNER">
+            <BusinessOwnerPaymentRequestsPage />
           </RequireRole>
         }
       />

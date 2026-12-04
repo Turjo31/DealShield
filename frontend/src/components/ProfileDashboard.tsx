@@ -5,8 +5,7 @@ import {
   type ProfileRole,
   type UserProfile,
 } from "../api/profile";
-import { useAuth } from "../auth/AuthContext";
-import BrandMark from "./BrandMark";
+import DashboardLayout from "./DashboardLayout";
 import FormField from "./FormField";
 
 type ProfileDashboardProps = {
@@ -34,7 +33,6 @@ function formatCreatedAt(value: string): string {
 }
 
 function ProfileDashboard({ role }: ProfileDashboardProps) {
-  const { logout } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [name, setName] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -120,25 +118,7 @@ function ProfileDashboard({ role }: ProfileDashboardProps) {
   }
 
   return (
-    <div className="dashboard-page">
-      <header className="dashboard-header">
-        <BrandMark />
-        <nav aria-label={`${roleLabel} menu`} className="dashboard-nav">
-          <a className="dashboard-nav-link" href="#dashboard-title">
-            Dashboard
-          </a>
-          <a className="dashboard-nav-link" href="#profile-title">
-            Profile
-          </a>
-        </nav>
-        <div className="dashboard-header-actions">
-          <span className="dashboard-account-role">{roleLabel} account</span>
-          <button className="secondary-button" onClick={logout} type="button">
-            Sign out
-          </button>
-        </div>
-      </header>
-
+    <DashboardLayout role={role}>
       <main className="dashboard-main">
         <section aria-labelledby="dashboard-title" className="dashboard-welcome">
           <div>
@@ -277,11 +257,7 @@ function ProfileDashboard({ role }: ProfileDashboardProps) {
           )}
         </section>
       </main>
-      <footer className="dashboard-footer">
-        <span>© {new Date().getFullYear()} DealShield</span>
-        <span>Account information is protected</span>
-      </footer>
-    </div>
+    </DashboardLayout>
   );
 }
 

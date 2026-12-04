@@ -62,6 +62,19 @@ public class TransactionController {
         return transactionService.getById(authentication.getName(), transactionId);
     }
 
+    @GetMapping("/transactions")
+    public List<TransactionResponse> getForCustomer(Authentication authentication) {
+        return transactionService.getForCustomer(authentication.getName());
+    }
+
+    @PostMapping("/payment-requests/{paymentRequestId}/release")
+    public TransactionResponse releaseEscrow(
+            @PathVariable Long paymentRequestId,
+            Authentication authentication) {
+        return transactionService.releaseEscrow(
+                authentication.getName(), paymentRequestId);
+    }
+
     @GetMapping("/payment-requests/{paymentRequestId}/transactions")
     public List<TransactionResponse> getForPaymentRequest(
             @PathVariable Long paymentRequestId,

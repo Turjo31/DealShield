@@ -11,6 +11,7 @@ import com.ant.dealshield.exception.PaymentRequestNotFoundException;
 import com.ant.dealshield.repository.PaymentRequestRepository;
 import com.ant.dealshield.repository.UserRepository;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,13 +32,17 @@ public class PaymentRequestService {
     @Transactional
     public PaymentRequestResponse create(String authenticatedSubject, CreatePaymentRequest request) {
         User businessOwner = findActor(authenticatedSubject, Role.BUSINESS_OWNER);
-        User customer = userRepository.findById(request.customerId())
-                .filter(user -> user.getRole() == Role.CUSTOMER)
-                .orElseThrow(() -> new PaymentRequestNotFoundException("Customer not found"));
+        String recipientEmail = EmailAddressNormalizer.normalize(request.customerEmail());
+        Optional<User> recipient = userRepository.findByEmailIgnoreCase(recipientEmail);
+        if (recipient.isPresent() && recipient.get().getRole() != Role.CUSTOMER) {
+            throw new PaymentRequestNotFoundException("Customer not found");
+        }
+        User customer = recipient.orElse(null);
 
         PaymentRequest paymentRequest = new PaymentRequest();
         paymentRequest.setBusinessOwner(businessOwner);
         paymentRequest.setCustomer(customer);
+        paymentRequest.setRecipientEmail(recipientEmail);
         paymentRequest.setTitle(request.title().trim());
         paymentRequest.setDescription(request.description());
         paymentRequest.setAmount(request.amount());
@@ -100,6 +105,36 @@ public class PaymentRequestService {
         return toResponse(paymentRequestRepository.save(paymentRequest));
     }
 
+    @Transactional
+    public PaymentRequestResponse markDelivered(String authenticatedSubject, Long requestId) {
+        User businessOwner = findActor(authenticatedSubject, Role.BUSINESS_OWNER);
+        PaymentRequest paymentRequest = findForUpdateAndAuthorize(requestId, businessOwner);
+        if (paymentRequest.getStatus() == PaymentRequestStatus.DELIVERED) {
+            return toResponse(paymentRequest);
+        }
+        if (paymentRequest.getStatus() != PaymentRequestStatus.ESCROWED) {
+            throw new InvalidPaymentRequestStateException(
+                    "Only escrowed requests can be marked as delivered");
+        }
+        paymentRequest.setStatus(PaymentRequestStatus.DELIVERED);
+        return toResponse(paymentRequestRepository.save(paymentRequest));
+    }
+
+    @Transactional
+    public void attachPendingRequests(User customer) {
+        if (customer.getRole() != Role.CUSTOMER) {
+            return;
+        }
+        List<PaymentRequest> unclaimedRequests =
+                paymentRequestRepository.findAllByCustomerIsNullAndRecipientEmailIgnoreCase(
+                        customer.getEmail());
+        if (unclaimedRequests.isEmpty()) {
+            return;
+        }
+        unclaimedRequests.forEach(request -> request.setCustomer(customer));
+        paymentRequestRepository.saveAll(unclaimedRequests);
+    }
+
     private PaymentRequest findForUpdateAndAuthorize(Long requestId, User actor) {
         return paymentRequestRepository.findByIdForUpdate(requestId)
                 .filter(request -> belongsTo(request, actor))
@@ -108,7 +143,8 @@ public class PaymentRequestService {
 
     private boolean belongsTo(PaymentRequest paymentRequest, User actor) {
         return paymentRequest.getBusinessOwner().getId().equals(actor.getId())
-                || paymentRequest.getCustomer().getId().equals(actor.getId());
+                || (paymentRequest.getCustomer() != null
+                        && paymentRequest.getCustomer().getId().equals(actor.getId()));
     }
 
     private void requirePending(PaymentRequest paymentRequest) {
@@ -144,10 +180,19 @@ public class PaymentRequestService {
     }
 
     private PaymentRequestResponse toResponse(PaymentRequest paymentRequest) {
+        User customer = paymentRequest.getCustomer();
+        User businessOwner = paymentRequest.getBusinessOwner();
+        String customerEmail = paymentRequest.getRecipientEmail();
+        if (customerEmail == null && customer != null) {
+            customerEmail = customer.getEmail();
+        }
         return new PaymentRequestResponse(
                 paymentRequest.getId(),
-                paymentRequest.getBusinessOwner().getId(),
-                paymentRequest.getCustomer().getId(),
+                businessOwner.getId(),
+                businessOwner.getName(),
+                businessOwner.getEmail(),
+                customer == null ? null : customer.getId(),
+                customerEmail,
                 paymentRequest.getTitle(),
                 paymentRequest.getDescription(),
                 paymentRequest.getAmount(),

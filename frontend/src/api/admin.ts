@@ -18,8 +18,8 @@ export type AdminPaymentRequest = {
   businessOwnerId: number;
   businessOwnerName: string;
   businessOwnerEmail: string;
-  customerId: number;
-  customerName: string;
+  customerId: number | null;
+  customerName: string | null;
   customerEmail: string;
   createdAt: string;
   updatedAt: string;
@@ -84,8 +84,8 @@ function isAdminPaymentRequest(value: unknown): value is AdminPaymentRequest {
     isNumber(value.businessOwnerId) &&
     typeof value.businessOwnerName === "string" &&
     typeof value.businessOwnerEmail === "string" &&
-    isNumber(value.customerId) &&
-    typeof value.customerName === "string" &&
+    (isNumber(value.customerId) || value.customerId === null) &&
+    (typeof value.customerName === "string" || value.customerName === null) &&
     typeof value.customerEmail === "string" &&
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string"

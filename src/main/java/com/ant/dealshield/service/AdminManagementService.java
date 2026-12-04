@@ -67,6 +67,10 @@ public class AdminManagementService {
             PaymentRequest paymentRequest) {
         User businessOwner = paymentRequest.getBusinessOwner();
         User customer = paymentRequest.getCustomer();
+        String customerEmail = paymentRequest.getRecipientEmail();
+        if (customerEmail == null && customer != null) {
+            customerEmail = customer.getEmail();
+        }
         return new AdminPaymentRequestResponse(
                 paymentRequest.getId(),
                 paymentRequest.getTitle(),
@@ -77,9 +81,9 @@ public class AdminManagementService {
                 businessOwner.getId(),
                 businessOwner.getName(),
                 businessOwner.getEmail(),
-                customer.getId(),
-                customer.getName(),
-                customer.getEmail(),
+                customer == null ? null : customer.getId(),
+                customer == null ? null : customer.getName(),
+                customerEmail,
                 paymentRequest.getCreatedAt(),
                 paymentRequest.getUpdatedAt());
     }

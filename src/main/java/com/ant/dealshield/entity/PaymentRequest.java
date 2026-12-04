@@ -35,9 +35,12 @@ public class PaymentRequest {
     @JoinColumn(name = "business_owner_id", nullable = false)
     private User businessOwner;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "customer_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id")
     private User customer;
+
+    @Column(name = "recipient_email", length = 320)
+    private String recipientEmail;
 
     @Column(nullable = false, length = 255)
     private String title;

@@ -27,6 +27,13 @@ Open <http://localhost:5173>, register as a customer or business owner, then
 sign in with that account. The frontend proxies `/api` requests to
 `http://localhost:8081`.
 
+Business owners can create payment requests by customer email, including before
+the customer registers; the request is attached when a matching customer account
+is created. Customers can accept requests, and business owners can mark
+simulated payments delivered before the customer records a simulated release.
+The local profile uses a sandbox gateway only: these actions do not charge a
+payment method, hold funds, or send email notifications.
+
 To provision a local administrator, set both environment variables before
 starting the backend. The account is created only when the configured email
 does not already exist, and administrator accounts cannot be created through

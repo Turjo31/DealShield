@@ -1,5 +1,6 @@
 package com.ant.dealshield.dto;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -9,9 +10,10 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
 public record CreatePaymentRequest(
-        @NotNull(message = "Customer ID is required")
-        @Positive(message = "Customer ID must be positive")
-        Long customerId,
+        @NotBlank(message = "Customer email is required")
+        @Email(message = "Customer email must be valid")
+        @Size(max = 320, message = "Customer email must not exceed 320 characters")
+        String customerEmail,
         @NotBlank(message = "Title must not be blank")
         @Size(max = 255, message = "Title must not exceed 255 characters")
         String title,
