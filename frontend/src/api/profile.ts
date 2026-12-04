@@ -1,15 +1,17 @@
 import type { AuthRole } from "../auth/session";
 import { authenticatedFetch } from "./auth";
 
+export type ProfileRole = Extract<AuthRole, "CUSTOMER" | "BUSINESS_OWNER">;
+
 export type UserProfile = {
   id: number;
   name: string;
   email: string;
-  role: AuthRole;
+  role: ProfileRole;
   createdAt: string;
 };
 
-const profilePaths: Record<AuthRole, string> = {
+const profilePaths: Record<ProfileRole, string> = {
   CUSTOMER: "/api/customer/profile",
   BUSINESS_OWNER: "/api/business-owner/profile",
 };
@@ -73,7 +75,7 @@ function getErrorMessage(body: unknown, fallback: string): string {
 }
 
 async function requestProfile(
-  role: AuthRole,
+  role: ProfileRole,
   method: "GET" | "PUT",
   name?: string,
 ): Promise<UserProfile> {
@@ -104,12 +106,12 @@ async function requestProfile(
   return body;
 }
 
-export function getProfile(role: AuthRole): Promise<UserProfile> {
+export function getProfile(role: ProfileRole): Promise<UserProfile> {
   return requestProfile(role, "GET");
 }
 
 export function updateProfile(
-  role: AuthRole,
+  role: ProfileRole,
   name: string,
 ): Promise<UserProfile> {
   return requestProfile(role, "PUT", name);

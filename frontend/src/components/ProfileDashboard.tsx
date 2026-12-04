@@ -1,12 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { getProfile, updateProfile, type UserProfile } from "../api/profile";
+import {
+  getProfile,
+  updateProfile,
+  type ProfileRole,
+  type UserProfile,
+} from "../api/profile";
 import { useAuth } from "../auth/AuthContext";
-import type { AuthRole } from "../auth/session";
 import BrandMark from "./BrandMark";
 import FormField from "./FormField";
 
 type ProfileDashboardProps = {
-  role: AuthRole;
+  role: ProfileRole;
 };
 
 function describeError(error: unknown): string {
@@ -119,6 +123,14 @@ function ProfileDashboard({ role }: ProfileDashboardProps) {
     <div className="dashboard-page">
       <header className="dashboard-header">
         <BrandMark />
+        <nav aria-label={`${roleLabel} menu`} className="dashboard-nav">
+          <a className="dashboard-nav-link" href="#dashboard-title">
+            Dashboard
+          </a>
+          <a className="dashboard-nav-link" href="#profile-title">
+            Profile
+          </a>
+        </nav>
         <div className="dashboard-header-actions">
           <span className="dashboard-account-role">{roleLabel} account</span>
           <button className="secondary-button" onClick={logout} type="button">

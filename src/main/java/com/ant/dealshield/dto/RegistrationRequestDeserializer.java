@@ -34,6 +34,10 @@ public class RegistrationRequestDeserializer extends ValueDeserializer<Registrat
                 throw DatabindException.from(
                         parser, "Role must be CUSTOMER or BUSINESS_OWNER", exception);
             }
+            if (role != Role.CUSTOMER && role != Role.BUSINESS_OWNER) {
+                throw DatabindException.from(
+                        parser, "Role must be CUSTOMER or BUSINESS_OWNER");
+            }
         }
 
         return new RegistrationRequest(

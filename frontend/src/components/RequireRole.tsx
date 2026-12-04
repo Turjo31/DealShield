@@ -4,9 +4,14 @@ import { useAuth } from "../auth/AuthContext";
 import type { AuthRole } from "../auth/session";
 
 export function dashboardPath(role: AuthRole): string {
-  return role === "CUSTOMER"
-    ? "/customer/dashboard"
-    : "/business-owner/dashboard";
+  switch (role) {
+    case "CUSTOMER":
+      return "/customer/dashboard";
+    case "BUSINESS_OWNER":
+      return "/business-owner/dashboard";
+    case "ADMIN":
+      return "/admin/dashboard";
+  }
 }
 
 export function RequireRole({

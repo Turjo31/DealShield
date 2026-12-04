@@ -173,7 +173,9 @@ export async function register(
 }
 
 function isAuthRole(value: unknown): value is AuthRole {
-  return value === "CUSTOMER" || value === "BUSINESS_OWNER";
+  return (
+    value === "CUSTOMER" || value === "BUSINESS_OWNER" || value === "ADMIN"
+  );
 }
 
 function isLoginResponse(value: unknown): value is {

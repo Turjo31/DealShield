@@ -1,9 +1,14 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { RequireRole, PublicOnlyRoute } from "./components/RequireRole";
+import {
+  dashboardPath,
+  RequireRole,
+  PublicOnlyRoute,
+} from "./components/RequireRole";
 import BusinessOwnerDashboardPage from "./pages/BusinessOwnerDashboardPage";
 import CustomerDashboardPage from "./pages/CustomerDashboardPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import AdminDashboardPage from "./pages/AdminDashboardPage";
 import { useAuth } from "./auth/AuthContext";
 
 function HomeRedirect() {
@@ -11,11 +16,7 @@ function HomeRedirect() {
   return (
     <Navigate
       to={
-        session?.role === "BUSINESS_OWNER"
-          ? "/business-owner/dashboard"
-          : session
-            ? "/customer/dashboard"
-            : "/login"
+        session ? dashboardPath(session.role) : "/login"
       }
       replace
     />
@@ -55,6 +56,14 @@ function App() {
         element={
           <RequireRole role="BUSINESS_OWNER">
             <BusinessOwnerDashboardPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/*"
+        element={
+          <RequireRole role="ADMIN">
+            <AdminDashboardPage />
           </RequireRole>
         }
       />

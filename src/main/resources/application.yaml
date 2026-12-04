@@ -16,6 +16,9 @@ server:
   port: ${SERVER_PORT:8081}
 
 dealshield:
+  admin:
+    email: ${DEALSHIELD_ADMIN_EMAIL:}
+    password: ${DEALSHIELD_ADMIN_PASSWORD:}
   payment:
     gateway-mode: ${DEALSHIELD_PAYMENT_GATEWAY_MODE:disabled}
   jwt:

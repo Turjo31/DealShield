@@ -14,9 +14,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.ant.dealshield.controller.AdminController;
 import com.ant.dealshield.controller.AuthController;
 import com.ant.dealshield.controller.BusinessOwnerProfileController;
 import com.ant.dealshield.controller.CustomerProfileController;
+import com.ant.dealshield.dto.AdminUserResponse;
 import com.ant.dealshield.dto.BusinessOwnerProfileResponse;
 import com.ant.dealshield.dto.CustomerProfileResponse;
 import com.ant.dealshield.dto.LoginRequest;
@@ -29,6 +31,7 @@ import com.ant.dealshield.exception.CustomerProfileNotFoundException;
 import com.ant.dealshield.security.JwtAuthenticationFilter;
 import com.ant.dealshield.service.AuthenticationResult;
 import com.ant.dealshield.service.AuthenticationService;
+import com.ant.dealshield.service.AdminManagementService;
 import com.ant.dealshield.service.BusinessOwnerProfileService;
 import com.ant.dealshield.service.CustomerProfileService;
 import com.ant.dealshield.service.JwtTokenService;
@@ -79,6 +82,9 @@ class SecurityConfigurationTest {
     private RegistrationService registrationService;
 
     @MockitoBean
+    private AdminManagementService adminManagementService;
+
+    @MockitoBean
     private AuthenticationService authenticationService;
 
     @MockitoBean
@@ -116,6 +122,23 @@ class SecurityConfigurationTest {
         verify(registrationService).register(
                 new RegistrationRequest(
                         "Ada", "ada@example.com", "strong-password"));
+    }
+
+    @Test
+    void publicRegistrationRejectsAdminRole() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Admin",
+                                  "email": "admin@example.com",
+                                  "password": "strong-password",
+                                  "role": "ADMIN"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(registrationService);
     }
 
     @Test
@@ -191,10 +214,43 @@ class SecurityConfigurationTest {
     }
 
     @Test
+    void adminCanAccessAdminUserEndpointWithoutExposingPassword() throws Exception {
+        whenJwtHasRole(Role.ADMIN);
+        when(adminManagementService.getUsers()).thenReturn(List.of(
+                new AdminUserResponse(
+                        42L,
+                        "Ada",
+                        "ada@example.com",
+                        Role.CUSTOMER,
+                        LocalDateTime.parse("2026-01-01T10:00:00"))));
+
+        mockMvc.perform(get("/api/admin/users")
+                        .header("Authorization", "Bearer " + VALID_TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].email").value("ada@example.com"))
+                .andExpect(jsonPath("$[0].password").doesNotExist());
+
+        verify(adminManagementService).getUsers();
+    }
+
+    @Test
+    void customerCannotAccessAdminUserEndpoint() throws Exception {
+        whenJwtHasRole(Role.CUSTOMER);
+
+        mockMvc.perform(get("/api/admin/users")
+                        .header("Authorization", "Bearer " + VALID_TOKEN))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(adminManagementService);
+    }
+
+    @Test
     void roleSpecificEndpointsRejectUnauthenticatedRequests() throws Exception {
         mockMvc.perform(get("/api/customer/probe"))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/business-owner/probe"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/users"))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -464,6 +520,7 @@ class SecurityConfigurationTest {
         AuthController.class,
         BusinessOwnerProfileController.class,
         CustomerProfileController.class,
+        AdminController.class,
         ProtectedTestController.class
     })
     static class TestConfiguration {
