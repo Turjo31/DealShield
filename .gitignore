@@ -32,3 +32,13 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Node.js / Vite ###
+node_modules/
+.vite/
+dist/
+*.tsbuildinfo
+
+### Local databases ###
+*.mv.db
+*.trace.db
