@@ -12,6 +12,7 @@ import com.ant.dealshield.service.JwtTokenService;
 import com.ant.dealshield.service.RegistrationService;
 import jakarta.validation.Valid;
 import java.util.List;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +26,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
+
+    private static final String REGISTRATION_ACKNOWLEDGEMENT =
+            "Request processed. You can try signing in; if you already have an account, use your existing credentials.";
 
     private final RegistrationService registrationService;
     private final AuthenticationService authenticationService;
@@ -43,8 +47,7 @@ public class AuthController {
     public ResponseEntity<RegistrationResponse> register(
             @Valid @RequestBody RegistrationRequest request) {
         registrationService.register(request);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new RegistrationResponse("Registration successful"));
+        return ResponseEntity.ok(new RegistrationResponse(REGISTRATION_ACKNOWLEDGEMENT));
     }
 
     @PostMapping("/login")
@@ -58,14 +61,14 @@ public class AuthController {
                 authenticationResult.userId(),
                 authenticationResult.email(),
                 authenticationResult.role());
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(response);
     }
 
     @ExceptionHandler(EmailAlreadyExistsException.class)
     public ResponseEntity<RegistrationResponse> handleEmailAlreadyExists() {
-        // Keep duplicate attempts indistinguishable from successful registration.
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new RegistrationResponse("Registration successful"));
+        return ResponseEntity.ok(new RegistrationResponse(REGISTRATION_ACKNOWLEDGEMENT));
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)

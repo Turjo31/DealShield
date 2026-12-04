@@ -48,6 +48,29 @@ class RegistrationServiceTest {
     }
 
     @Test
+    void registerSavesUserWithEncodedPasswordAndBusinessOwnerRole() {
+        UserRepository userRepository = mock(UserRepository.class);
+        PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+        RegistrationService registrationService =
+                new RegistrationService(userRepository, passwordEncoder);
+        RegistrationRequest request = new RegistrationRequest(
+                "Ada", "Ada@Example.com", "plain-password", Role.BUSINESS_OWNER);
+        String encodedPassword = "$2a$encoded-password";
+
+        when(userRepository.existsByEmailIgnoreCase("ada@example.com")).thenReturn(false);
+        when(passwordEncoder.encode(request.password())).thenReturn(encodedPassword);
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        User savedUser = registrationService.register(request);
+
+        assertEquals(Role.BUSINESS_OWNER, savedUser.getRole());
+        assertEquals(encodedPassword, savedUser.getPassword());
+        assertNotEquals(request.password(), savedUser.getPassword());
+        verify(passwordEncoder).encode(request.password());
+        verify(userRepository).save(any(User.class));
+    }
+
+    @Test
     void registerRejectsExistingEmailAndPerformsTimingEqualization() {
         UserRepository userRepository = mock(UserRepository.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);

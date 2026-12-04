@@ -32,7 +32,7 @@ public class RegistrationService {
         user.setName(request.name());
         user.setEmail(normalizedEmail);
         user.setPassword(passwordEncoder.encode(request.password()));
-        user.setRole(Role.CUSTOMER);
+        user.setRole(request.role());
 
         try {
             return userRepository.save(user);

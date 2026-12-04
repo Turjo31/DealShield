@@ -84,6 +84,20 @@ class JwtValidationServiceTest {
     }
 
     @Test
+    void acceptsAdminRoleClaim() {
+        Instant now = Instant.now();
+        String token = tokenWithClaims(
+                jwtConfiguration.jwtEncoder(testKey),
+                "42",
+                "ADMIN",
+                now,
+                now.plus(Duration.ofMinutes(15)));
+
+        assertTrue(jwtValidationService.validateToken(token));
+        assertEquals(Role.ADMIN, jwtValidationService.extractRole(token));
+    }
+
+    @Test
     void rejectsTokensWithMissingOrInvalidRequiredClaims() {
         Instant now = Instant.now();
         JwtEncoder encoder = jwtConfiguration.jwtEncoder(testKey);
@@ -93,7 +107,7 @@ class JwtValidationServiceTest {
         String missingRole = tokenWithClaims(
                 encoder, "42", null, now, now.plus(Duration.ofMinutes(15)));
         String invalidRole = tokenWithClaims(
-                encoder, "42", "ADMIN", now, now.plus(Duration.ofMinutes(15)));
+                encoder, "42", "UNKNOWN", now, now.plus(Duration.ofMinutes(15)));
         String missingExpiration = tokenWithClaims(
                 encoder, "42", "CUSTOMER", now, null);
 
