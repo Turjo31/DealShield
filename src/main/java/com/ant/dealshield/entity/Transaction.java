@@ -1,5 +1,6 @@
 package com.ant.dealshield.entity;
 
+import com.ant.dealshield.enums.CommissionMode;
 import com.ant.dealshield.enums.PaymentMethod;
 import com.ant.dealshield.enums.TransactionStatus;
 import com.ant.dealshield.exception.InvalidTransactionStateException;
@@ -18,6 +19,7 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -42,6 +44,19 @@ public class Transaction {
 
     @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal amount;
+
+    @Column(name = "commission_amount", precision = 14, scale = 2)
+    private BigDecimal commissionAmount;
+
+    @Column(name = "customer_charge_amount", precision = 14, scale = 2)
+    private BigDecimal customerChargeAmount;
+
+    @Column(name = "owner_payout_amount", precision = 14, scale = 2)
+    private BigDecimal ownerPayoutAmount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "commission_mode", length = 32)
+    private CommissionMode commissionMode;
 
     @Column(nullable = false, length = 3)
     private String currency;
@@ -73,6 +88,17 @@ public class Transaction {
             PaymentRequest paymentRequest, PaymentMethod paymentMethod, String idempotencyKey) {
         this.paymentRequest = paymentRequest;
         this.amount = paymentRequest.getAmount();
+        this.commissionMode = paymentRequest.getCommissionMode();
+        this.commissionAmount = amount
+                .multiply(new BigDecimal("0.04"))
+                .setScale(2, RoundingMode.HALF_UP);
+        if (commissionMode == CommissionMode.ADD_TO_CUSTOMER) {
+            this.customerChargeAmount = amount.add(commissionAmount);
+            this.ownerPayoutAmount = amount;
+        } else {
+            this.customerChargeAmount = amount;
+            this.ownerPayoutAmount = amount.subtract(commissionAmount);
+        }
         this.currency = paymentRequest.getCurrency();
         this.paymentMethod = paymentMethod;
         this.idempotencyKey = idempotencyKey;

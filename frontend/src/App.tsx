@@ -1,9 +1,17 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { RequireRole, PublicOnlyRoute } from "./components/RequireRole";
+import {
+  dashboardPath,
+  RequireRole,
+  PublicOnlyRoute,
+} from "./components/RequireRole";
 import BusinessOwnerDashboardPage from "./pages/BusinessOwnerDashboardPage";
 import CustomerDashboardPage from "./pages/CustomerDashboardPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import AdminDashboardPage from "./pages/AdminDashboardPage";
+import CustomerPaymentRequestsPage from "./pages/CustomerPaymentRequestsPage";
+import CustomerTransactionsPage from "./pages/CustomerTransactionsPage";
+import BusinessOwnerPaymentRequestsPage from "./pages/BusinessOwnerPaymentRequestsPage";
 import { useAuth } from "./auth/AuthContext";
 
 function HomeRedirect() {
@@ -11,11 +19,7 @@ function HomeRedirect() {
   return (
     <Navigate
       to={
-        session?.role === "BUSINESS_OWNER"
-          ? "/business-owner/dashboard"
-          : session
-            ? "/customer/dashboard"
-            : "/login"
+        session ? dashboardPath(session.role) : "/login"
       }
       replace
     />
@@ -51,10 +55,42 @@ function App() {
         }
       />
       <Route
+        path="/customer/payment-requests"
+        element={
+          <RequireRole role="CUSTOMER">
+            <CustomerPaymentRequestsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/customer/transactions"
+        element={
+          <RequireRole role="CUSTOMER">
+            <CustomerTransactionsPage />
+          </RequireRole>
+        }
+      />
+      <Route
         path="/business-owner/dashboard"
         element={
           <RequireRole role="BUSINESS_OWNER">
             <BusinessOwnerDashboardPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/business-owner/payment-requests"
+        element={
+          <RequireRole role="BUSINESS_OWNER">
+            <BusinessOwnerPaymentRequestsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/*"
+        element={
+          <RequireRole role="ADMIN">
+            <AdminDashboardPage />
           </RequireRole>
         }
       />

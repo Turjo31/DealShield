@@ -26,7 +26,9 @@ class RegistrationServiceTest {
     void registerSavesUserWithEncodedPasswordAndCustomerRole() {
         UserRepository userRepository = mock(UserRepository.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
-        RegistrationService registrationService = new RegistrationService(userRepository, passwordEncoder);
+        PaymentRequestService paymentRequestService = mock(PaymentRequestService.class);
+        RegistrationService registrationService = new RegistrationService(
+                userRepository, passwordEncoder, paymentRequestService);
         RegistrationRequest request =
                 new RegistrationRequest("Ada", "Ada@Example.com", "plain-password");
         String encodedPassword = "$2a$encoded-password";
@@ -45,14 +47,16 @@ class RegistrationServiceTest {
         verify(passwordEncoder).encode(request.password());
         verify(userRepository).existsByEmailIgnoreCase("ada@example.com");
         verify(userRepository).save(any(User.class));
+        verify(paymentRequestService).attachPendingRequests(savedUser);
     }
 
     @Test
     void registerSavesUserWithEncodedPasswordAndBusinessOwnerRole() {
         UserRepository userRepository = mock(UserRepository.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+        PaymentRequestService paymentRequestService = mock(PaymentRequestService.class);
         RegistrationService registrationService =
-                new RegistrationService(userRepository, passwordEncoder);
+                new RegistrationService(userRepository, passwordEncoder, paymentRequestService);
         RegistrationRequest request = new RegistrationRequest(
                 "Ada", "Ada@Example.com", "plain-password", Role.BUSINESS_OWNER);
         String encodedPassword = "$2a$encoded-password";
@@ -74,7 +78,9 @@ class RegistrationServiceTest {
     void registerRejectsExistingEmailAndPerformsTimingEqualization() {
         UserRepository userRepository = mock(UserRepository.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
-        RegistrationService registrationService = new RegistrationService(userRepository, passwordEncoder);
+        PaymentRequestService paymentRequestService = mock(PaymentRequestService.class);
+        RegistrationService registrationService = new RegistrationService(
+                userRepository, passwordEncoder, paymentRequestService);
         RegistrationRequest request = new RegistrationRequest("Ada", "ada@example.com", "plain-password");
 
         when(userRepository.existsByEmailIgnoreCase(request.email())).thenReturn(true);
@@ -89,8 +95,9 @@ class RegistrationServiceTest {
     void registerTranslatesConcurrentUniqueEmailViolationToDuplicateException() {
         UserRepository userRepository = mock(UserRepository.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+        PaymentRequestService paymentRequestService = mock(PaymentRequestService.class);
         RegistrationService registrationService =
-                new RegistrationService(userRepository, passwordEncoder);
+                new RegistrationService(userRepository, passwordEncoder, paymentRequestService);
         RegistrationRequest request =
                 new RegistrationRequest("Ada", "ada@example.com", "plain-password");
 
@@ -109,8 +116,9 @@ class RegistrationServiceTest {
     void registerRethrowsUnrelatedIntegrityViolations() {
         UserRepository userRepository = mock(UserRepository.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+        PaymentRequestService paymentRequestService = mock(PaymentRequestService.class);
         RegistrationService registrationService =
-                new RegistrationService(userRepository, passwordEncoder);
+                new RegistrationService(userRepository, passwordEncoder, paymentRequestService);
         RegistrationRequest request =
                 new RegistrationRequest("Ada", "ada@example.com", "plain-password");
         DataIntegrityViolationException failure =
