@@ -17,6 +17,7 @@ import com.ant.dealshield.entity.User;
 import com.ant.dealshield.enums.Role;
 import com.ant.dealshield.repository.PaymentRequestRepository;
 import com.ant.dealshield.repository.TransactionRepository;
+import com.ant.dealshield.repository.UserNotificationRepository;
 import com.ant.dealshield.repository.UserRepository;
 import java.math.BigDecimal;
 import com.ant.dealshield.service.JwtValidationService;
@@ -63,6 +64,9 @@ class AuthenticationFlowIntegrationTest {
     private TransactionRepository transactionRepository;
 
     @Autowired
+    private UserNotificationRepository userNotificationRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -76,6 +80,7 @@ class AuthenticationFlowIntegrationTest {
 
     @BeforeEach
     void clearTestDatabase() {
+        userNotificationRepository.deleteAll();
         transactionRepository.deleteAll();
         paymentRequestRepository.deleteAll();
         userRepository.deleteAll();
@@ -273,11 +278,23 @@ class AuthenticationFlowIntegrationTest {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(requestId))
                 .andExpect(jsonPath("$[0].status").value("PENDING"));
+        mockMvc.perform(get("/api/notifications")
+                        .header("Authorization", bearer(customer.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(1))
+                .andExpect(jsonPath("$.notifications[0].type").value("PAYMENT_REQUEST_RECEIVED"))
+                .andExpect(jsonPath("$.notifications[0].paymentRequestId").value(requestId));
 
         mockMvc.perform(post("/api/payment-requests/{requestId}/accept", requestId)
                         .header("Authorization", bearer(customer.accessToken())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        mockMvc.perform(get("/api/notifications")
+                        .header("Authorization", bearer(owner.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(1))
+                .andExpect(jsonPath("$.notifications[0].type").value("PAYMENT_REQUEST_ACCEPTED"))
+                .andExpect(jsonPath("$.notifications[0].paymentRequestId").value(requestId));
 
         mockMvc.perform(post("/api/payment-requests/{requestId}/transactions", requestId)
                         .header("Authorization", bearer(customer.accessToken()))

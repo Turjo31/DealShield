@@ -39,6 +39,8 @@ public class SecurityConfiguration {
                         .hasRole("BUSINESS_OWNER")
                         .requestMatchers("/api/admin/**")
                         .hasRole("ADMIN")
+                        .requestMatchers("/api/notifications/**")
+                        .hasAnyRole("CUSTOMER", "BUSINESS_OWNER")
                         .anyRequest()
                         .authenticated())
                 .exceptionHandling(exceptionHandling -> exceptionHandling

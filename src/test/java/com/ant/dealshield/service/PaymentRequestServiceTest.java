@@ -28,8 +28,10 @@ class PaymentRequestServiceTest {
     private final PaymentRequestRepository paymentRequestRepository =
             mock(PaymentRequestRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
+    private final NotificationService notificationService = mock(NotificationService.class);
     private final PaymentRequestService service =
-            new PaymentRequestService(paymentRequestRepository, userRepository);
+            new PaymentRequestService(
+                    paymentRequestRepository, userRepository, notificationService);
 
     @Test
     void businessOwnerCreatesPendingRequestForCustomer() {
@@ -61,6 +63,10 @@ class PaymentRequestServiceTest {
         assertEquals(CommissionMode.ADD_TO_CUSTOMER, response.commissionMode());
         verify(paymentRequestRepository)
                 .save(org.mockito.ArgumentMatchers.any(PaymentRequest.class));
+        verify(notificationService)
+                .notifyCustomerOfNewPaymentRequest(
+                        org.mockito.ArgumentMatchers.eq(customer),
+                        org.mockito.ArgumentMatchers.any(PaymentRequest.class));
     }
 
     @Test
@@ -85,6 +91,7 @@ class PaymentRequestServiceTest {
         assertEquals(101L, response.id());
         assertNull(response.customerId());
         assertEquals("new-customer@example.com", response.customerEmail());
+        org.mockito.Mockito.verifyNoInteractions(notificationService);
     }
 
     @Test
@@ -100,6 +107,7 @@ class PaymentRequestServiceTest {
 
         assertEquals(customer, request.getCustomer());
         verify(paymentRequestRepository).saveAll(java.util.List.of(request));
+        verify(notificationService).notifyCustomerOfNewPaymentRequest(customer, request);
     }
 
     @Test
@@ -114,6 +122,23 @@ class PaymentRequestServiceTest {
 
         assertEquals(PaymentRequestStatus.ACCEPTED, response.status());
         verify(paymentRequestRepository).save(request);
+        verify(notificationService)
+                .notifyBusinessOwnerOfResponse(request.getBusinessOwner(), customer, request);
+    }
+
+    @Test
+    void customerDeclineNotifiesTheBusinessOwner() {
+        User customer = user(20L, Role.CUSTOMER);
+        PaymentRequest request = paymentRequest(user(10L, Role.BUSINESS_OWNER), customer);
+        when(userRepository.findById(20L)).thenReturn(Optional.of(customer));
+        when(paymentRequestRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(request));
+        when(paymentRequestRepository.save(request)).thenReturn(request);
+
+        PaymentRequestResponse response = service.decline("20", 100L);
+
+        assertEquals(PaymentRequestStatus.DECLINED, response.status());
+        verify(notificationService)
+                .notifyBusinessOwnerOfResponse(request.getBusinessOwner(), customer, request);
     }
 
     @Test

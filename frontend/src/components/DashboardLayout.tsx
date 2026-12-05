@@ -3,6 +3,7 @@ import { NavLink } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import type { ProfileRole } from "../api/profile";
 import BrandMark from "./BrandMark";
+import NotificationCenter from "./NotificationCenter";
 
 type DashboardLayoutProps = {
   role: ProfileRole;
@@ -79,6 +80,7 @@ function DashboardLayout({ role, children }: DashboardLayoutProps) {
           )}
         </nav>
         <div className="dashboard-header-actions">
+          <NotificationCenter role={role} />
           <span className="dashboard-account-role">{roleLabel} account</span>
           <button className="secondary-button" onClick={logout} type="button">
             Sign out
