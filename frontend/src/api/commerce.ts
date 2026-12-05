@@ -11,6 +11,12 @@ export type PaymentRequestStatus =
   | "PAID";
 
 export type PaymentMethod = "BKASH" | "NAGAD" | "VISA" | "MASTERCARD";
+export type CommissionMode = "ADD_TO_CUSTOMER" | "DEDUCT_FROM_PAYOUT";
+
+export function calculateCommission(amount: number): number {
+  const amountInCents = Math.round(amount * 100);
+  return Math.round((amountInCents * 4) / 100) / 100;
+}
 
 export type PaymentRequest = {
   id: number;
@@ -23,6 +29,7 @@ export type PaymentRequest = {
   description: string | null;
   amount: number;
   currency: string;
+  commissionMode: CommissionMode;
   status: PaymentRequestStatus;
   createdAt: string;
   updatedAt: string;
@@ -32,6 +39,9 @@ export type Transaction = {
   id: number;
   paymentRequestId: number;
   amount: number;
+  commissionAmount: number;
+  customerChargeAmount: number;
+  commissionMode: CommissionMode;
   currency: string;
   paymentMethod: PaymentMethod | null;
   providerReference: string | null;
@@ -68,6 +78,10 @@ function isPaymentRequestStatus(value: unknown): value is PaymentRequestStatus {
   );
 }
 
+function isCommissionMode(value: unknown): value is CommissionMode {
+  return value === "ADD_TO_CUSTOMER" || value === "DEDUCT_FROM_PAYOUT";
+}
+
 function isPaymentRequest(value: unknown): value is PaymentRequest {
   if (!isObjectRecord(value)) {
     return false;
@@ -83,6 +97,7 @@ function isPaymentRequest(value: unknown): value is PaymentRequest {
     (typeof value.description === "string" || value.description === null) &&
     typeof value.amount === "number" &&
     typeof value.currency === "string" &&
+    isCommissionMode(value.commissionMode) &&
     isPaymentRequestStatus(value.status) &&
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string"
@@ -103,6 +118,9 @@ function isTransaction(value: unknown): value is Transaction {
     typeof value.id === "number" &&
     typeof value.paymentRequestId === "number" &&
     typeof value.amount === "number" &&
+    typeof value.commissionAmount === "number" &&
+    typeof value.customerChargeAmount === "number" &&
+    isCommissionMode(value.commissionMode) &&
     typeof value.currency === "string" &&
     paymentMethod &&
     (typeof value.providerReference === "string" ||
@@ -193,6 +211,7 @@ export function createPaymentRequest(input: {
   description: string;
   amount: number;
   currency: string;
+  commissionMode: CommissionMode;
 }): Promise<PaymentRequest> {
   return requestJson(
     "/api/payment-requests",

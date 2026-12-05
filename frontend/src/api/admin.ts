@@ -1,4 +1,5 @@
 import { authenticatedFetch } from "./auth";
+import type { CommissionMode } from "./commerce";
 
 export type AdminUser = {
   id: number;
@@ -14,6 +15,7 @@ export type AdminPaymentRequest = {
   description: string | null;
   amount: number;
   currency: string;
+  commissionMode: CommissionMode;
   status: string;
   businessOwnerId: number;
   businessOwnerName: string;
@@ -29,6 +31,10 @@ export type AdminTransaction = {
   id: number;
   paymentRequestId: number;
   amount: number;
+  commissionAmount: number;
+  customerChargeAmount: number;
+  ownerPayoutAmount: number;
+  commissionMode: CommissionMode;
   currency: string;
   paymentMethod: string | null;
   status: string;
@@ -59,6 +65,10 @@ function isNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+function isCommissionMode(value: unknown): value is CommissionMode {
+  return value === "ADD_TO_CUSTOMER" || value === "DEDUCT_FROM_PAYOUT";
+}
+
 function isAdminUser(value: unknown): value is AdminUser {
   return (
     isObjectRecord(value) &&
@@ -80,6 +90,7 @@ function isAdminPaymentRequest(value: unknown): value is AdminPaymentRequest {
     (typeof value.description === "string" || value.description === null) &&
     isNumber(value.amount) &&
     typeof value.currency === "string" &&
+    isCommissionMode(value.commissionMode) &&
     typeof value.status === "string" &&
     isNumber(value.businessOwnerId) &&
     typeof value.businessOwnerName === "string" &&
@@ -98,6 +109,10 @@ function isAdminTransaction(value: unknown): value is AdminTransaction {
     isNumber(value.id) &&
     isNumber(value.paymentRequestId) &&
     isNumber(value.amount) &&
+    isNumber(value.commissionAmount) &&
+    isNumber(value.customerChargeAmount) &&
+    isNumber(value.ownerPayoutAmount) &&
+    isCommissionMode(value.commissionMode) &&
     typeof value.currency === "string" &&
     (typeof value.paymentMethod === "string" || value.paymentMethod === null) &&
     typeof value.status === "string" &&

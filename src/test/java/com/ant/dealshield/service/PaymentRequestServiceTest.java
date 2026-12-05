@@ -11,6 +11,7 @@ import com.ant.dealshield.dto.CreatePaymentRequest;
 import com.ant.dealshield.dto.PaymentRequestResponse;
 import com.ant.dealshield.entity.PaymentRequest;
 import com.ant.dealshield.entity.User;
+import com.ant.dealshield.enums.CommissionMode;
 import com.ant.dealshield.enums.PaymentRequestStatus;
 import com.ant.dealshield.enums.Role;
 import com.ant.dealshield.exception.InvalidPaymentRequestStateException;
@@ -48,7 +49,7 @@ class PaymentRequestServiceTest {
                 "10",
                 new CreatePaymentRequest(
                         "USER20@EXAMPLE.COM", "  Invoice  ", "Monthly service",
-                        new BigDecimal("25.50"), "USD"));
+                        new BigDecimal("25.50"), "USD", CommissionMode.ADD_TO_CUSTOMER));
 
         assertEquals(100L, response.id());
         assertEquals(10L, response.businessOwnerId());
@@ -57,6 +58,7 @@ class PaymentRequestServiceTest {
         assertEquals("Invoice", response.title());
         assertEquals(PaymentRequestStatus.PENDING, response.status());
         assertEquals(new BigDecimal("25.50"), response.amount());
+        assertEquals(CommissionMode.ADD_TO_CUSTOMER, response.commissionMode());
         verify(paymentRequestRepository)
                 .save(org.mockito.ArgumentMatchers.any(PaymentRequest.class));
     }
@@ -78,7 +80,7 @@ class PaymentRequestServiceTest {
                 "10",
                 new CreatePaymentRequest(
                         "new-customer@example.com", "Invoice", null,
-                        new BigDecimal("25.50"), "USD"));
+                        new BigDecimal("25.50"), "USD", CommissionMode.DEDUCT_FROM_PAYOUT));
 
         assertEquals(101L, response.id());
         assertNull(response.customerId());
@@ -152,7 +154,7 @@ class PaymentRequestServiceTest {
                         "10",
                         new CreatePaymentRequest(
                                 "user20@example.com", "Invoice", null,
-                                new BigDecimal("1.00"), "USD")));
+                                new BigDecimal("1.00"), "USD", CommissionMode.DEDUCT_FROM_PAYOUT)));
     }
 
     @Test

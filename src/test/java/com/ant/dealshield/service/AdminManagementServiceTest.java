@@ -11,6 +11,7 @@ import com.ant.dealshield.dto.AdminUserResponse;
 import com.ant.dealshield.entity.PaymentRequest;
 import com.ant.dealshield.entity.Transaction;
 import com.ant.dealshield.entity.User;
+import com.ant.dealshield.enums.CommissionMode;
 import com.ant.dealshield.enums.PaymentRequestStatus;
 import com.ant.dealshield.enums.Role;
 import com.ant.dealshield.repository.PaymentRequestRepository;
@@ -59,6 +60,7 @@ class AdminManagementServiceTest {
         paymentRequest.setTitle("Order");
         paymentRequest.setAmount(new BigDecimal("25.50"));
         paymentRequest.setCurrency("USD");
+        paymentRequest.setCommissionMode(CommissionMode.ADD_TO_CUSTOMER);
         paymentRequest.setStatus(PaymentRequestStatus.ACCEPTED);
         paymentRequest.setCreatedAt(createdAt);
         paymentRequest.setUpdatedAt(createdAt);
@@ -81,10 +83,15 @@ class AdminManagementServiceTest {
         assertEquals("owner@example.com", paymentRequests.get(0).businessOwnerEmail());
         assertEquals("customer@example.com", paymentRequests.get(0).customerEmail());
         assertEquals(new BigDecimal("25.50"), paymentRequests.get(0).amount());
+        assertEquals(CommissionMode.ADD_TO_CUSTOMER, paymentRequests.get(0).commissionMode());
         assertEquals(30L, transactions.get(0).paymentRequestId());
         assertEquals("customer@example.com", transactions.get(0).customerEmail());
         assertEquals("owner@example.com", transactions.get(0).businessOwnerEmail());
         assertEquals(true, transactions.get(0).simulated());
+        assertEquals(new BigDecimal("1.02"), transactions.get(0).commissionAmount());
+        assertEquals(new BigDecimal("26.52"), transactions.get(0).customerChargeAmount());
+        assertEquals(new BigDecimal("25.50"), transactions.get(0).ownerPayoutAmount());
+        assertEquals(CommissionMode.ADD_TO_CUSTOMER, transactions.get(0).commissionMode());
     }
 
     @Test

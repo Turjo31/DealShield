@@ -47,6 +47,7 @@ public class PaymentRequestService {
         paymentRequest.setDescription(request.description());
         paymentRequest.setAmount(request.amount());
         paymentRequest.setCurrency(request.currency());
+        paymentRequest.setCommissionMode(request.commissionMode());
         paymentRequest.setStatus(PaymentRequestStatus.PENDING);
         return toResponse(paymentRequestRepository.save(paymentRequest));
     }
@@ -197,6 +198,7 @@ public class PaymentRequestService {
                 paymentRequest.getDescription(),
                 paymentRequest.getAmount(),
                 paymentRequest.getCurrency(),
+                paymentRequest.getCommissionMode(),
                 paymentRequest.getStatus(),
                 paymentRequest.getCreatedAt(),
                 paymentRequest.getUpdatedAt());

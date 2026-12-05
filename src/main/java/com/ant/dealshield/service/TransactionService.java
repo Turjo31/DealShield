@@ -91,7 +91,7 @@ public class TransactionService {
         PaymentGatewayResult gatewayResult = paymentGateway.charge(new PaymentChargeRequest(
                 paymentDetails.paymentMethod(),
                 paymentDetails.sandboxToken(),
-                transaction.getAmount(),
+                transaction.getCustomerChargeAmount(),
                 transaction.getCurrency(),
                 idempotencyKey));
         if (gatewayResult == null
@@ -268,6 +268,9 @@ public class TransactionService {
                 transaction.getId(),
                 transaction.getPaymentRequest().getId(),
                 transaction.getAmount(),
+                transaction.getCommissionAmount(),
+                transaction.getCustomerChargeAmount(),
+                transaction.getCommissionMode(),
                 transaction.getCurrency(),
                 transaction.getPaymentMethod(),
                 transaction.getProviderReference(),

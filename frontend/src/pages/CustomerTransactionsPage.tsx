@@ -52,7 +52,7 @@ function CustomerTransactionsPage() {
             <div className="workflow-table-scroll">
               <table className="workflow-table">
                 <thead>
-                  <tr><th scope="col">Transaction</th><th scope="col">Payment request</th><th scope="col">Amount</th><th scope="col">Method</th><th scope="col">Status</th><th scope="col">Created</th></tr>
+                  <tr><th scope="col">Transaction</th><th scope="col">Payment request</th><th scope="col">Amount</th><th scope="col">Commission</th><th scope="col">You paid</th><th scope="col">Method</th><th scope="col">Status</th><th scope="col">Created</th></tr>
                 </thead>
                 <tbody>
                   {transactions.map((transaction) => (
@@ -60,6 +60,8 @@ function CustomerTransactionsPage() {
                       <td>#{transaction.id}</td>
                       <td>#{transaction.paymentRequestId}</td>
                       <td>{transaction.amount.toFixed(2)} {transaction.currency}</td>
+                      <td>{transaction.commissionAmount.toFixed(2)} {transaction.currency}</td>
+                      <td>{transaction.customerChargeAmount.toFixed(2)} {transaction.currency}</td>
                       <td>{transaction.paymentMethod ?? "N/A"}</td>
                       <td><span className={`workflow-status workflow-status-${transaction.status.toLowerCase()}`}>{transaction.status}</span></td>
                       <td>{new Date(transaction.createdAt).toLocaleString()}</td>

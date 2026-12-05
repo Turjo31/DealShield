@@ -1,5 +1,6 @@
 package com.ant.dealshield.dto;
 
+import com.ant.dealshield.enums.CommissionMode;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -25,5 +26,7 @@ public record CreatePaymentRequest(
         BigDecimal amount,
         @NotBlank(message = "Currency is required")
         @Pattern(regexp = "[A-Z]{3}", message = "Currency must be a 3-letter uppercase code")
-        String currency) {
+        String currency,
+        @NotNull(message = "Commission mode is required")
+        CommissionMode commissionMode) {
 }

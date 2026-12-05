@@ -99,6 +99,7 @@ function AdminTable({ data }: { data: AdminData }) {
               <th scope="col">Customer</th>
               <th scope="col">Business owner</th>
               <th scope="col">Amount</th>
+              <th scope="col">Commission handling</th>
               <th scope="col">Status</th>
               <th scope="col">Created</th>
             </tr>
@@ -113,6 +114,7 @@ function AdminTable({ data }: { data: AdminData }) {
                 <td>{request.customerEmail}</td>
                 <td>{request.businessOwnerEmail}</td>
                 <td>{formatAmount(request.amount, request.currency)}</td>
+                <td>{request.commissionMode === "ADD_TO_CUSTOMER" ? "Added to customer" : "Deducted from payout"}</td>
                 <td>{request.status}</td>
                 <td>{formatDate(request.createdAt)}</td>
               </tr>
@@ -133,6 +135,9 @@ function AdminTable({ data }: { data: AdminData }) {
             <th scope="col">Customer</th>
             <th scope="col">Business owner</th>
             <th scope="col">Amount</th>
+            <th scope="col">Commission</th>
+            <th scope="col">Customer charged</th>
+            <th scope="col">Owner payout</th>
             <th scope="col">Status</th>
             <th scope="col">Method</th>
             <th scope="col">Created</th>
@@ -146,6 +151,9 @@ function AdminTable({ data }: { data: AdminData }) {
               <td>{transaction.customerEmail}</td>
               <td>{transaction.businessOwnerEmail}</td>
               <td>{formatAmount(transaction.amount, transaction.currency)}</td>
+              <td>{formatAmount(transaction.commissionAmount, transaction.currency)}</td>
+              <td>{formatAmount(transaction.customerChargeAmount, transaction.currency)}</td>
+              <td>{formatAmount(transaction.ownerPayoutAmount, transaction.currency)}</td>
               <td>{transaction.status}</td>
               <td>{transaction.paymentMethod ?? "—"}</td>
               <td>{formatDate(transaction.createdAt)}</td>

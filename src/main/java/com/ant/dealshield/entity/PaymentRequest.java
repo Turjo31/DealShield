@@ -1,5 +1,6 @@
 package com.ant.dealshield.entity;
 
+import com.ant.dealshield.enums.CommissionMode;
 import com.ant.dealshield.enums.PaymentRequestStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -53,6 +54,10 @@ public class PaymentRequest {
 
     @Column(nullable = false, length = 3)
     private String currency;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "commission_mode", length = 32)
+    private CommissionMode commissionMode = CommissionMode.DEDUCT_FROM_PAYOUT;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)

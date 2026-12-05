@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   cancelPaymentRequest,
+  calculateCommission,
   createPaymentRequest,
   getSentPaymentRequests,
   markPaymentRequestDelivered,
+  type CommissionMode,
   type PaymentRequest,
 } from "../api/commerce";
 import DashboardLayout from "../components/DashboardLayout";
@@ -27,6 +29,8 @@ function BusinessOwnerPaymentRequestsPage() {
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
+  const [commissionMode, setCommissionMode] =
+    useState<CommissionMode>("DEDUCT_FROM_PAYOUT");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [busyRequestId, setBusyRequestId] = useState<number | null>(null);
@@ -63,12 +67,14 @@ function BusinessOwnerPaymentRequestsPage() {
         description: description.trim(),
         amount: Number(amount),
         currency: currency.trim().toUpperCase(),
+        commissionMode,
       });
       setCustomerEmail("");
       setTitle("");
       setDescription("");
       setAmount("");
       setCurrency("USD");
+      setCommissionMode("DEDUCT_FROM_PAYOUT");
       setMessage("Payment request created.");
       await refresh();
     } catch (submitError) {
@@ -169,6 +175,16 @@ function BusinessOwnerPaymentRequestsPage() {
                 value={currency}
               />
             </div>
+            <label className="workflow-payment-method">
+              4% commission
+              <select
+                onChange={(event) => setCommissionMode(event.target.value as CommissionMode)}
+                value={commissionMode}
+              >
+                <option value="DEDUCT_FROM_PAYOUT">Deduct from my payout</option>
+                <option value="ADD_TO_CUSTOMER">Add to customer&apos;s charge</option>
+              </select>
+            </label>
             <button className="primary-button" disabled={isSaving} type="submit">
               {isSaving ? "Sending..." : "Create payment request"}
             </button>
@@ -194,6 +210,29 @@ function BusinessOwnerPaymentRequestsPage() {
                   <dl className="workflow-details">
                     <div><dt>Customer email</dt><dd>{request.customerEmail}</dd></div>
                     <div><dt>Amount</dt><dd>{formatAmount(request.amount, request.currency)}</dd></div>
+                    <div><dt>4% commission</dt><dd>{formatAmount(calculateCommission(request.amount), request.currency)}</dd></div>
+                    <div>
+                      <dt>Commission handling</dt>
+                      <dd>{request.commissionMode === "ADD_TO_CUSTOMER" ? "Added to customer charge" : "Deducted from owner payout"}</dd>
+                    </div>
+                    <div>
+                      <dt>Owner payout estimate</dt>
+                      <dd>{formatAmount(
+                        request.commissionMode === "DEDUCT_FROM_PAYOUT"
+                          ? request.amount - calculateCommission(request.amount)
+                          : request.amount,
+                        request.currency,
+                      )}</dd>
+                    </div>
+                    <div>
+                      <dt>Customer charge estimate</dt>
+                      <dd>{formatAmount(
+                        request.commissionMode === "ADD_TO_CUSTOMER"
+                          ? request.amount + calculateCommission(request.amount)
+                          : request.amount,
+                        request.currency,
+                      )}</dd>
+                    </div>
                     {request.description && <div><dt>Details</dt><dd>{request.description}</dd></div>}
                   </dl>
                   <div className="workflow-actions">

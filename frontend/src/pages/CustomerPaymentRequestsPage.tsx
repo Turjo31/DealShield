@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   acceptPaymentRequest,
+  calculateCommission,
   createSandboxTransaction,
   declinePaymentRequest,
   getReceivedPaymentRequests,
@@ -115,6 +116,20 @@ function CustomerPaymentRequestsPage() {
                 <dl className="workflow-details">
                   <div><dt>From</dt><dd>{request.businessOwnerName} ({request.businessOwnerEmail})</dd></div>
                   <div><dt>Amount</dt><dd>{formatAmount(request.amount, request.currency)}</dd></div>
+                  <div><dt>4% commission</dt><dd>{formatAmount(calculateCommission(request.amount), request.currency)}</dd></div>
+                  <div>
+                    <dt>Commission handling</dt>
+                    <dd>{request.commissionMode === "ADD_TO_CUSTOMER" ? "Added to your charge" : "Deducted from the owner's payout"}</dd>
+                  </div>
+                  <div>
+                    <dt>You pay</dt>
+                    <dd>{formatAmount(
+                      request.commissionMode === "ADD_TO_CUSTOMER"
+                        ? request.amount + calculateCommission(request.amount)
+                        : request.amount,
+                      request.currency,
+                    )}</dd>
+                  </div>
                   {request.description && <div><dt>Details</dt><dd>{request.description}</dd></div>}
                 </dl>
                 {request.status === "PENDING" && (

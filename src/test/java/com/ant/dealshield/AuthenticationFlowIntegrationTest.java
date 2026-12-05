@@ -251,7 +251,8 @@ class AuthenticationFlowIntegrationTest {
                 "title", "Website delivery",
                 "description", "Landing page work",
                 "amount", new BigDecimal("25.50"),
-                "currency", "USD"));
+                "currency", "USD",
+                "commissionMode", "DEDUCT_FROM_PAYOUT"));
 
         MvcResult createdRequest = mockMvc.perform(post("/api/payment-requests")
                         .header("Authorization", bearer(owner.accessToken()))
@@ -290,7 +291,9 @@ class AuthenticationFlowIntegrationTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("SUCCEEDED"))
-                .andExpect(jsonPath("$.simulated").value(true));
+                .andExpect(jsonPath("$.simulated").value(true))
+                .andExpect(jsonPath("$.commissionAmount").value(1.02))
+                .andExpect(jsonPath("$.customerChargeAmount").value(25.50));
 
         mockMvc.perform(post("/api/payment-requests/{requestId}/deliver", requestId)
                         .header("Authorization", bearer(owner.accessToken())))
@@ -308,7 +311,8 @@ class AuthenticationFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].paymentRequestId").value(requestId))
-                .andExpect(jsonPath("$[0].status").value("RELEASED"));
+                .andExpect(jsonPath("$[0].status").value("RELEASED"))
+                .andExpect(jsonPath("$[0].commissionAmount").value(1.02));
     }
 
     private TestAccount registerAndLogin(Role role) throws Exception {
