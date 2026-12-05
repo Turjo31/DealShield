@@ -1,5 +1,21 @@
 # DealShield
 
+## Run with Docker
+
+Start Docker Desktop, then run this from the repository root:
+
+```powershell
+docker compose up --build
+```
+
+Open <http://localhost:5173>. Compose starts PostgreSQL, the Spring Boot API,
+and the React frontend. The PostgreSQL data is kept in a named volume when the
+containers stop. Local Docker defaults are `dealshield` / `dealshield_local`;
+override them with `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` in a
+local `.env` file if needed. `.env` is ignored by Git.
+
+Stop the containers with `docker compose down`.
+
 ## Run locally
 
 The backend uses PostgreSQL and a development-only JWT signing key when no
