@@ -10,6 +10,7 @@ import {
 } from "../api/commerce";
 import DashboardLayout from "../components/DashboardLayout";
 import FormField from "../components/FormField";
+import PaymentRequestChat from "../components/PaymentRequestChat";
 
 function formatAmount(amount: number, currency: string): string {
   return `${amount.toFixed(2)} ${currency}`;
@@ -34,6 +35,7 @@ function BusinessOwnerPaymentRequestsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [busyRequestId, setBusyRequestId] = useState<number | null>(null);
+  const [openChatRequestId, setOpenChatRequestId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -236,6 +238,19 @@ function BusinessOwnerPaymentRequestsPage() {
                     {request.description && <div><dt>Details</dt><dd>{request.description}</dd></div>}
                   </dl>
                   <div className="workflow-actions">
+                    {request.customerId !== null && (
+                      <button
+                        aria-controls={`payment-request-chat-${request.id}`}
+                        aria-expanded={openChatRequestId === request.id}
+                        className="secondary-button"
+                        onClick={() => setOpenChatRequestId(
+                          openChatRequestId === request.id ? null : request.id,
+                        )}
+                        type="button"
+                      >
+                        {openChatRequestId === request.id ? "Close chat" : "Chat with customer"}
+                      </button>
+                    )}
                     {request.status === "PENDING" && (
                       <button
                         className="secondary-button"
@@ -257,6 +272,9 @@ function BusinessOwnerPaymentRequestsPage() {
                       </button>
                     )}
                   </div>
+                  {openChatRequestId === request.id && request.customerId !== null && (
+                    <PaymentRequestChat requestId={request.id} viewerRole="BUSINESS_OWNER" />
+                  )}
                 </article>
               ))}
             </div>

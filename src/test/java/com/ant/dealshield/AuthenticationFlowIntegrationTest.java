@@ -267,6 +267,37 @@ class AuthenticationFlowIntegrationTest {
         assertTrue(pendingRequest.path("customerId").isNull());
 
         TestAccount customer = registerAndLogin(Role.CUSTOMER, customerEmail);
+        mockMvc.perform(post("/api/payment-requests/{requestId}/messages", requestId)
+                        .header("Authorization", bearer(owner.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content":"Please confirm when you receive the update."}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.senderRole").value("BUSINESS_OWNER"));
+
+        mockMvc.perform(get("/api/payment-requests/{requestId}/messages", requestId)
+                        .header("Authorization", bearer(customer.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].content")
+                        .value("Please confirm when you receive the update."));
+
+        mockMvc.perform(post("/api/payment-requests/{requestId}/messages", requestId)
+                        .header("Authorization", bearer(customer.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content":"Received, thank you."}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.senderRole").value("CUSTOMER"));
+
+        mockMvc.perform(get("/api/payment-requests/{requestId}/messages", requestId)
+                        .header("Authorization", bearer(owner.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[1].content").value("Received, thank you."));
+
         mockMvc.perform(get("/api/payment-requests/received")
                         .header("Authorization", bearer(customer.accessToken())))
                 .andExpect(status().isOk())

@@ -10,6 +10,7 @@ import {
   type PaymentRequest,
 } from "../api/commerce";
 import DashboardLayout from "../components/DashboardLayout";
+import PaymentRequestChat from "../components/PaymentRequestChat";
 
 function formatAmount(amount: number, currency: string): string {
   return `${amount.toFixed(2)} ${currency}`;
@@ -30,6 +31,7 @@ function CustomerPaymentRequestsPage() {
   const [message, setMessage] = useState("");
   const [busyRequestId, setBusyRequestId] = useState<number | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("VISA");
+  const [openChatRequestId, setOpenChatRequestId] = useState<number | null>(null);
 
   const refresh = useCallback(async () => {
     setError("");
@@ -132,6 +134,19 @@ function CustomerPaymentRequestsPage() {
                   </div>
                   {request.description && <div><dt>Details</dt><dd>{request.description}</dd></div>}
                 </dl>
+                <div className="workflow-actions">
+                  <button
+                    aria-controls={`payment-request-chat-${request.id}`}
+                    aria-expanded={openChatRequestId === request.id}
+                    className="secondary-button"
+                    onClick={() => setOpenChatRequestId(
+                      openChatRequestId === request.id ? null : request.id,
+                    )}
+                    type="button"
+                  >
+                    {openChatRequestId === request.id ? "Close chat" : "Chat with business owner"}
+                  </button>
+                </div>
                 {request.status === "PENDING" && (
                   <div className="workflow-actions">
                     <button
@@ -195,6 +210,9 @@ function CustomerPaymentRequestsPage() {
                       Confirm delivery and simulate release
                     </button>
                   </div>
+                )}
+                {openChatRequestId === request.id && (
+                  <PaymentRequestChat requestId={request.id} viewerRole="CUSTOMER" />
                 )}
               </section>
             ))}

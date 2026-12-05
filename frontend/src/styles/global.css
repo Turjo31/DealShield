@@ -1237,6 +1237,102 @@ a {
   border-bottom: 0;
 }
 
+.payment-chat {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid #e5e9f2;
+  border-radius: 10px;
+  background: #fafbfe;
+}
+
+.payment-chat-heading h3,
+.payment-chat-heading p {
+  margin: 0;
+}
+
+.payment-chat-heading h3 {
+  color: #26314b;
+  font-size: 15px;
+}
+
+.payment-chat-heading p,
+.payment-chat-empty {
+  margin-top: 5px;
+  color: #858da0;
+  font-size: 11px;
+}
+
+.payment-chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 320px;
+  margin: 0;
+  padding: 0 4px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.payment-chat-message {
+  max-width: min(85%, 520px);
+  padding: 10px 12px;
+  border: 1px solid #e5e9f2;
+  border-radius: 10px 10px 10px 2px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+.payment-chat-message-own {
+  align-self: flex-end;
+  border-color: #dce5ff;
+  border-radius: 10px 10px 2px 10px;
+  background: #f0f4ff;
+}
+
+.payment-chat-message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px 12px;
+  color: #68748e;
+  font-size: 10px;
+}
+
+.payment-chat-message-meta strong {
+  color: #33415f;
+}
+
+.payment-chat-message p {
+  margin: 7px 0 0;
+  color: #26314b;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.payment-chat-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.payment-chat-form .workflow-textarea-field {
+  flex: 1;
+}
+
+.payment-chat-form .primary-button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 14px;
+}
+
+.payment-chat-form .primary-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 .workflow-empty {
   margin: 0;
   color: #64708a;
@@ -1372,6 +1468,15 @@ a {
 
   .workflow-actions .primary-button,
   .workflow-actions .secondary-button {
+    width: 100%;
+  }
+
+  .payment-chat-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .payment-chat-form .primary-button {
     width: 100%;
   }
 }
