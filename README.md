@@ -56,3 +56,11 @@ deployed environment, explicitly select a production profile and configure
 `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`,
 `SPRING_DATASOURCE_PASSWORD`, and `DEALSHIELD_JWT_SECRET_BASE64` with
 deployment-specific values.
+
+## GitHub CI/CD
+
+GitHub Actions runs the Maven unit and integration tests and builds the
+frontend on pushes, pull requests to `main`, and manual runs. Pushing a
+version tag such as `v1.0.0` publishes the backend container image to
+`ghcr.io/turjo31/dealshield` after both checks pass. The published image is
+tagged with the version and commit SHA.

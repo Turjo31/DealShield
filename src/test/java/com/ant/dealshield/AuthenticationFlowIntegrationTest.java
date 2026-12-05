@@ -229,6 +229,16 @@ class AuthenticationFlowIntegrationTest {
     }
 
     @Test
+    void customerCannotAccessAdministratorEndpoints() throws Exception {
+        TestAccount account = registerAndLogin(Role.CUSTOMER);
+
+        mockMvc.perform(get("/api/admin/users")
+                        .header("Authorization", bearer(account.accessToken())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Access is denied"));
+    }
+
+    @Test
     void publicRegistrationRejectsAdminRole() throws Exception {
         String body = JSON_MAPPER.writeValueAsString(Map.of(
                 "name", "Test User",
