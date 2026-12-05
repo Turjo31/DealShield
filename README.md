@@ -2,9 +2,19 @@
 
 ## Run locally
 
-The backend uses a file-based H2 database and a development-only JWT signing
-key when no Spring profile is selected. Registration data is stored in
-`data/dealshield.mv.db` and survives backend restarts.
+The backend uses PostgreSQL and a development-only JWT signing key when no
+Spring profile is selected. Create a PostgreSQL database named `dealshield`
+and make sure the PostgreSQL server is running. The local profile defaults to
+`localhost:5432`, user `postgres`, and password `postgres`; override these
+values with `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and
+`SPRING_DATASOURCE_PASSWORD` if your PostgreSQL setup differs.
+
+With PostgreSQL command-line tools installed and available on `PATH`, create
+the application database in PowerShell:
+
+```powershell
+createdb -U postgres dealshield
+```
 
 From the repository root, start the backend:
 
@@ -26,6 +36,13 @@ npm run dev
 Open <http://localhost:5173>, register as a customer or business owner, then
 sign in with that account. The frontend proxies `/api` requests to
 `http://localhost:8081`.
+
+The backend integration tests use a separate PostgreSQL database named
+`dealshield_test` and recreate its schema. Create that database before running
+the tests, or set `DEALSHIELD_TEST_DATASOURCE_URL`,
+`DEALSHIELD_TEST_DATASOURCE_USERNAME`, and
+`DEALSHIELD_TEST_DATASOURCE_PASSWORD` to point to a dedicated test database.
+Create the default test database with `createdb -U postgres dealshield_test`.
 
 Business owners can create payment requests by customer email, including before
 the customer registers; the request is attached when a matching customer account
@@ -51,8 +68,8 @@ Use an 8-72-byte UTF-8 password. After signing in, administrators can review
 users, payment requests, and transactions from the admin dashboard; these
 views are read-only.
 
-The default H2 database and signing key are for local development only. For a
-deployed environment, explicitly select a production profile and configure
-`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`,
+The default PostgreSQL connection and signing key are for local development
+only. For a deployed environment, explicitly select a production profile and
+configure `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`,
 `SPRING_DATASOURCE_PASSWORD`, and `DEALSHIELD_JWT_SECRET_BASE64` with
 deployment-specific values.
