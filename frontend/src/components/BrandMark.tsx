@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 function BrandMark() {
   return (
-    <Link aria-label="DealShield home" className="brand" to="/login">
+    <Link aria-label="DealShield home" className="brand" to="/">
       <span aria-hidden="true" className="brand-icon">
         <svg fill="none" viewBox="0 0 32 32">
           <path

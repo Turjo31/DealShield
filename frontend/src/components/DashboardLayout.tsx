@@ -3,6 +3,7 @@ import { NavLink } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import type { ProfileRole } from "../api/profile";
 import BrandMark from "./BrandMark";
+import NotificationCenter from "./NotificationCenter";
 
 type DashboardLayoutProps = {
   role: ProfileRole;
@@ -14,6 +15,8 @@ function DashboardLayout({ role, children }: DashboardLayoutProps) {
   const roleLabel = role === "CUSTOMER" ? "Customer" : "Business owner";
   const dashboardPath =
     role === "CUSTOMER" ? "/customer/dashboard" : "/business-owner/dashboard";
+  const profilePath =
+    role === "CUSTOMER" ? "/customer/profile" : "/business-owner/profile";
   const requestsPath =
     role === "CUSTOMER"
       ? "/customer/payment-requests"
@@ -33,12 +36,14 @@ function DashboardLayout({ role, children }: DashboardLayoutProps) {
           >
             Dashboard
           </NavLink>
-          <a
-            className="dashboard-nav-link"
-            href={`${dashboardPath}#profile-title`}
+          <NavLink
+            className={({ isActive }) =>
+              `dashboard-nav-link${isActive ? " dashboard-nav-link-active" : ""}`
+            }
+            to={profilePath}
           >
             Profile
-          </a>
+          </NavLink>
           {role === "CUSTOMER" ? (
             <>
               <NavLink
@@ -79,6 +84,7 @@ function DashboardLayout({ role, children }: DashboardLayoutProps) {
           )}
         </nav>
         <div className="dashboard-header-actions">
+          <NotificationCenter role={role} />
           <span className="dashboard-account-role">{roleLabel} account</span>
           <button className="secondary-button" onClick={logout} type="button">
             Sign out

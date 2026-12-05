@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dealshield}
+      POSTGRES_USER: ${POSTGRES_USER:-dealshield}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dealshield_local}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-dealshield}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-dealshield}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-dealshield_local}
+      SERVER_PORT: "8081"
+      DEALSHIELD_PAYMENT_GATEWAY_MODE: sandbox
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${BACKEND_PORT:-8081}:8081"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    environment:
+      PORT: "80"
+      BACKEND_URL: http://backend:8081
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

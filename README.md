@@ -1,43 +1,82 @@
 # DealShield
 
-## Run locally
+DealShield helps customers and businesses keep track of payment requests and
+the steps taken to complete them. It provides separate accounts for customers,
+business owners, and administrators.
 
-The backend uses a file-based H2 database and a development-only JWT signing
-key when no Spring profile is selected. Registration data is stored in
-`data/dealshield.mv.db` and survives backend restarts.
+## What you can do
 
-From the repository root, start the backend:
+- Business owners can send a payment request to a customer's email address,
+  even if the customer has not signed up yet.
+- Customers can review requests and accept or decline them.
+- Business owners can record that a payment was delivered. Customers can then
+  record that they released it.
+- Customers get an in-app notification when they receive a request. Business
+  owners get one when a customer accepts or declines.
+- Customers and business owners can update their name and email address, and
+  change their password from a separate profile page.
+- Administrators can review users, requests, and transactions.
 
-The backend targets Java 25. Make sure `JAVA_HOME` points to your JDK 25
-installation before running Maven; the Maven wrapper uses `JAVA_HOME`, which
-may differ from the Java executable found on `PATH`.
+**Payments are simulated.** DealShield does not charge a card, hold or transfer
+money, or send email notifications.
+
+## Install and run with Docker
+
+This is the quickest way to try DealShield. Install and start Docker Desktop,
+then open PowerShell in the project folder and run:
+
+```powershell
+docker compose up --build
+```
+
+When the containers have started, open <http://localhost:5173>. To stop the
+app, press `Ctrl+C`; you can also run `docker compose down` from the project
+folder.
+
+Docker starts the website, its backend, and PostgreSQL for you. Database data
+is kept between restarts. For local Docker settings, the database defaults to
+`dealshield` for the database name and `dealshield_local` for the password.
+
+## Run without Docker
+
+Install Java 25, Node.js with npm, and PostgreSQL. Make sure PostgreSQL is
+running, then create the two databases used by the app and its tests:
+
+```powershell
+createdb -U postgres dealshield
+createdb -U postgres dealshield_test
+```
+
+The local app expects PostgreSQL at `localhost:5432`, with the username
+`postgres` and password `postgres`. If your PostgreSQL settings are different,
+set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and
+`SPRING_DATASOURCE_PASSWORD` before starting the backend.
+
+From the project folder, start the backend:
 
 ```powershell
 .\mvnw.cmd spring-boot:run
 ```
 
-In another terminal, start the frontend:
+In another PowerShell window, start the website:
 
 ```powershell
 Set-Location frontend
+npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>, register as a customer or business owner, then
-sign in with that account. The frontend proxies `/api` requests to
-`http://localhost:8081`.
+Open <http://localhost:5173> and create a customer or business-owner account.
+The website connects to the backend at `http://localhost:8081`.
 
-Business owners can create payment requests by customer email, including before
-the customer registers; the request is attached when a matching customer account
-is created. Customers can accept requests, and business owners can mark
-simulated payments delivered before the customer records a simulated release.
-The local profile uses a sandbox gateway only: these actions do not charge a
-payment method, hold funds, or send email notifications.
+The tests use the separate `dealshield_test` database and recreate its tables,
+so do not use your app database for tests.
 
-To provision a local administrator, set both environment variables before
-starting the backend. The account is created only when the configured email
-does not already exist, and administrator accounts cannot be created through
-public registration. In PowerShell:
+## Administrator account
+
+Administrators cannot sign up through the website. To create a local admin,
+set these values before starting the backend. The account is created only if
+the configured email is not already registered:
 
 ```powershell
 $env:DEALSHIELD_ADMIN_EMAIL = Read-Host "Admin email"
@@ -47,12 +86,11 @@ $env:DEALSHIELD_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new("", $adminP
 Remove-Item Env:DEALSHIELD_ADMIN_PASSWORD
 ```
 
-Use an 8-72-byte UTF-8 password. After signing in, administrators can review
-users, payment requests, and transactions from the admin dashboard; these
-views are read-only.
+Use a password between 8 and 72 bytes when encoded as UTF-8. Admin dashboard
+pages are read-only.
 
-The default H2 database and signing key are for local development only. For a
-deployed environment, explicitly select a production profile and configure
-`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`,
-`SPRING_DATASOURCE_PASSWORD`, and `DEALSHIELD_JWT_SECRET_BASE64` with
-deployment-specific values.
+## Deployment note
+
+The default database credentials and signing key are for local development
+only. Before deploying, configure the database connection and
+`DEALSHIELD_JWT_SECRET_BASE64` with secure values for that environment.

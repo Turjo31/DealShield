@@ -21,12 +21,15 @@ public class PaymentRequestService {
 
     private final PaymentRequestRepository paymentRequestRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     public PaymentRequestService(
             PaymentRequestRepository paymentRequestRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            NotificationService notificationService) {
         this.paymentRequestRepository = paymentRequestRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -49,7 +52,11 @@ public class PaymentRequestService {
         paymentRequest.setCurrency(request.currency());
         paymentRequest.setCommissionMode(request.commissionMode());
         paymentRequest.setStatus(PaymentRequestStatus.PENDING);
-        return toResponse(paymentRequestRepository.save(paymentRequest));
+        PaymentRequest savedRequest = paymentRequestRepository.save(paymentRequest);
+        if (customer != null) {
+            notificationService.notifyCustomerOfNewPaymentRequest(customer, savedRequest);
+        }
+        return toResponse(savedRequest);
     }
 
     @Transactional(readOnly = true)
@@ -85,7 +92,10 @@ public class PaymentRequestService {
         PaymentRequest paymentRequest = findForUpdateAndAuthorize(requestId, customer);
         requirePending(paymentRequest);
         paymentRequest.setStatus(PaymentRequestStatus.ACCEPTED);
-        return toResponse(paymentRequestRepository.save(paymentRequest));
+        PaymentRequest savedRequest = paymentRequestRepository.save(paymentRequest);
+        notificationService.notifyBusinessOwnerOfResponse(
+                savedRequest.getBusinessOwner(), customer, savedRequest);
+        return toResponse(savedRequest);
     }
 
     @Transactional
@@ -94,7 +104,10 @@ public class PaymentRequestService {
         PaymentRequest paymentRequest = findForUpdateAndAuthorize(requestId, customer);
         requirePending(paymentRequest);
         paymentRequest.setStatus(PaymentRequestStatus.DECLINED);
-        return toResponse(paymentRequestRepository.save(paymentRequest));
+        PaymentRequest savedRequest = paymentRequestRepository.save(paymentRequest);
+        notificationService.notifyBusinessOwnerOfResponse(
+                savedRequest.getBusinessOwner(), customer, savedRequest);
+        return toResponse(savedRequest);
     }
 
     @Transactional
@@ -134,6 +147,10 @@ public class PaymentRequestService {
         }
         unclaimedRequests.forEach(request -> request.setCustomer(customer));
         paymentRequestRepository.saveAll(unclaimedRequests);
+        unclaimedRequests.stream()
+                .filter(request -> request.getStatus() == PaymentRequestStatus.PENDING)
+                .forEach(request ->
+                        notificationService.notifyCustomerOfNewPaymentRequest(customer, request));
     }
 
     private PaymentRequest findForUpdateAndAuthorize(Long requestId, User actor) {
