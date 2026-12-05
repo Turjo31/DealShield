@@ -15,6 +15,8 @@ function DashboardLayout({ role, children }: DashboardLayoutProps) {
   const roleLabel = role === "CUSTOMER" ? "Customer" : "Business owner";
   const dashboardPath =
     role === "CUSTOMER" ? "/customer/dashboard" : "/business-owner/dashboard";
+  const profilePath =
+    role === "CUSTOMER" ? "/customer/profile" : "/business-owner/profile";
   const requestsPath =
     role === "CUSTOMER"
       ? "/customer/payment-requests"
@@ -34,12 +36,14 @@ function DashboardLayout({ role, children }: DashboardLayoutProps) {
           >
             Dashboard
           </NavLink>
-          <a
-            className="dashboard-nav-link"
-            href={`${dashboardPath}#profile-title`}
+          <NavLink
+            className={({ isActive }) =>
+              `dashboard-nav-link${isActive ? " dashboard-nav-link-active" : ""}`
+            }
+            to={profilePath}
           >
             Profile
-          </a>
+          </NavLink>
           {role === "CUSTOMER" ? (
             <>
               <NavLink

@@ -1,7 +1,7 @@
-import ProfileDashboard from "../components/ProfileDashboard";
+import DashboardHome from "../components/DashboardHome";
 
 function CustomerDashboardPage() {
-  return <ProfileDashboard role="CUSTOMER" />;
+  return <DashboardHome role="CUSTOMER" />;
 }
 
 export default CustomerDashboardPage;

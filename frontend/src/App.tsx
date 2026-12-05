@@ -13,16 +13,15 @@ import CustomerPaymentRequestsPage from "./pages/CustomerPaymentRequestsPage";
 import CustomerTransactionsPage from "./pages/CustomerTransactionsPage";
 import BusinessOwnerPaymentRequestsPage from "./pages/BusinessOwnerPaymentRequestsPage";
 import { useAuth } from "./auth/AuthContext";
+import LandingPage from "./pages/LandingPage";
+import ProfileDashboard from "./components/ProfileDashboard";
 
 function HomeRedirect() {
   const { session } = useAuth();
-  return (
-    <Navigate
-      to={
-        session ? dashboardPath(session.role) : "/login"
-      }
-      replace
-    />
+  return session ? (
+    <Navigate to={dashboardPath(session.role)} replace />
+  ) : (
+    <LandingPage />
   );
 }
 
@@ -71,6 +70,14 @@ function App() {
         }
       />
       <Route
+        path="/customer/profile"
+        element={
+          <RequireRole role="CUSTOMER">
+            <ProfileDashboard role="CUSTOMER" />
+          </RequireRole>
+        }
+      />
+      <Route
         path="/business-owner/dashboard"
         element={
           <RequireRole role="BUSINESS_OWNER">
@@ -83,6 +90,14 @@ function App() {
         element={
           <RequireRole role="BUSINESS_OWNER">
             <BusinessOwnerPaymentRequestsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/business-owner/profile"
+        element={
+          <RequireRole role="BUSINESS_OWNER">
+            <ProfileDashboard role="BUSINESS_OWNER" />
           </RequireRole>
         }
       />

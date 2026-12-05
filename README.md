@@ -13,6 +13,8 @@ business owners, and administrators.
   record that they released it.
 - Customers get an in-app notification when they receive a request. Business
   owners get one when a customer accepts or declines.
+- Customers and business owners can update their name and email address, and
+  change their password from a separate profile page.
 - Administrators can review users, requests, and transactions.
 
 **Payments are simulated.** DealShield does not charge a card, hold or transfer

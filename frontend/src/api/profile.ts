@@ -77,7 +77,7 @@ function getErrorMessage(body: unknown, fallback: string): string {
 async function requestProfile(
   role: ProfileRole,
   method: "GET" | "PUT",
-  name?: string,
+  profile?: Pick<UserProfile, "name" | "email">,
 ): Promise<UserProfile> {
   const response = await authenticatedFetch(profilePaths[role], {
     method,
@@ -85,7 +85,7 @@ async function requestProfile(
       Accept: "application/json",
       ...(method === "PUT" ? { "Content-Type": "application/json" } : {}),
     },
-    ...(method === "PUT" ? { body: JSON.stringify({ name }) } : {}),
+    ...(method === "PUT" ? { body: JSON.stringify(profile) } : {}),
   });
   const body = await readResponseBody(response);
 
@@ -112,7 +112,37 @@ export function getProfile(role: ProfileRole): Promise<UserProfile> {
 
 export function updateProfile(
   role: ProfileRole,
-  name: string,
+  profile: Pick<UserProfile, "name" | "email">,
 ): Promise<UserProfile> {
-  return requestProfile(role, "PUT", name);
+  return requestProfile(role, "PUT", profile);
+}
+
+export async function changePassword(
+  role: ProfileRole,
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  const response = await authenticatedFetch(`${profilePaths[role]}/password`, {
+    method: "PUT",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  const body = await readResponseBody(response);
+
+  if (!response.ok) {
+    throw new ProfileApiError(
+      getErrorMessage(body, `Password change failed (${response.status}).`),
+      response.status,
+    );
+  }
+
+  if (response.status !== 204) {
+    throw new ProfileApiError(
+      "The server returned an unexpected password-change response.",
+      response.status,
+    );
+  }
 }

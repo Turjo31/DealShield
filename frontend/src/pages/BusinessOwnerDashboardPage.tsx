@@ -1,7 +1,7 @@
-import ProfileDashboard from "../components/ProfileDashboard";
+import DashboardHome from "../components/DashboardHome";
 
 function BusinessOwnerDashboardPage() {
-  return <ProfileDashboard role="BUSINESS_OWNER" />;
+  return <DashboardHome role="BUSINESS_OWNER" />;
 }
 
 export default BusinessOwnerDashboardPage;

@@ -1,8 +1,11 @@
 package com.ant.dealshield.controller;
 
 import com.ant.dealshield.dto.BusinessOwnerProfileResponse;
+import com.ant.dealshield.dto.ChangePasswordRequest;
 import com.ant.dealshield.dto.UpdateBusinessOwnerProfileRequest;
 import com.ant.dealshield.exception.BusinessOwnerProfileNotFoundException;
+import com.ant.dealshield.exception.EmailAlreadyExistsException;
+import com.ant.dealshield.exception.IncorrectCurrentPasswordException;
 import com.ant.dealshield.service.BusinessOwnerProfileService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -41,6 +44,14 @@ public class BusinessOwnerProfileController {
         return businessOwnerProfileService.updateProfile(authentication.getName(), request);
     }
 
+    @PutMapping("/password")
+    public ResponseEntity<Void> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            Authentication authentication) {
+        businessOwnerProfileService.changePassword(authentication.getName(), request);
+        return ResponseEntity.noContent().build();
+    }
+
     @ExceptionHandler(BusinessOwnerProfileNotFoundException.class)
     public ResponseEntity<ProblemDetail> handleProfileNotFound(
             BusinessOwnerProfileNotFoundException exception) {
@@ -54,6 +65,22 @@ public class BusinessOwnerProfileController {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.FORBIDDEN, "Profile access denied");
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(problem);
+    }
+
+    @ExceptionHandler(EmailAlreadyExistsException.class)
+    public ResponseEntity<ProblemDetail> handleEmailAlreadyExists(
+            EmailAlreadyExistsException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT, exception.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(IncorrectCurrentPasswordException.class)
+    public ResponseEntity<ProblemDetail> handleIncorrectCurrentPassword(
+            IncorrectCurrentPasswordException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, exception.getMessage());
+        return ResponseEntity.badRequest().body(problem);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

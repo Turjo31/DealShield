@@ -20,6 +20,7 @@ import com.ant.dealshield.controller.BusinessOwnerProfileController;
 import com.ant.dealshield.controller.CustomerProfileController;
 import com.ant.dealshield.dto.AdminUserResponse;
 import com.ant.dealshield.dto.BusinessOwnerProfileResponse;
+import com.ant.dealshield.dto.ChangePasswordRequest;
 import com.ant.dealshield.dto.CustomerProfileResponse;
 import com.ant.dealshield.dto.LoginRequest;
 import com.ant.dealshield.dto.RegistrationRequest;
@@ -272,11 +273,12 @@ class SecurityConfigurationTest {
     }
 
     @Test
-    void customerCanUpdateOnlyProfileName() throws Exception {
+    void customerCanUpdateProfileNameAndEmail() throws Exception {
         whenJwtHasRole(Role.CUSTOMER);
         when(customerProfileService.updateProfile(
-                        "42", new UpdateCustomerProfileRequest("Ada Lovelace")))
-                .thenReturn(customerProfile("Ada Lovelace"));
+                        "42", new UpdateCustomerProfileRequest(
+                                "Ada Lovelace", "updated@example.com")))
+                .thenReturn(customerProfile("Ada Lovelace", "updated@example.com"));
 
         mockMvc.perform(put("/api/customer/profile")
                         .header("Authorization", "Bearer " + VALID_TOKEN)
@@ -284,8 +286,8 @@ class SecurityConfigurationTest {
                         .content("""
                                 {
                                   "name": "Ada Lovelace",
+                                  "email": "updated@example.com",
                                   "id": 99,
-                                  "email": "attacker@example.com",
                                   "password": "new-password",
                                   "role": "BUSINESS_OWNER"
                                 }
@@ -293,12 +295,32 @@ class SecurityConfigurationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(42))
                 .andExpect(jsonPath("$.name").value("Ada Lovelace"))
-                .andExpect(jsonPath("$.email").value("ada@example.com"))
+                .andExpect(jsonPath("$.email").value("updated@example.com"))
                 .andExpect(jsonPath("$.role").value("CUSTOMER"))
                 .andExpect(jsonPath("$.password").doesNotExist());
 
         verify(customerProfileService).updateProfile(
-                "42", new UpdateCustomerProfileRequest("Ada Lovelace"));
+                "42", new UpdateCustomerProfileRequest(
+                        "Ada Lovelace", "updated@example.com"));
+    }
+
+    @Test
+    void customerCanChangePasswordThroughOwnProfileEndpoint() throws Exception {
+        whenJwtHasRole(Role.CUSTOMER);
+
+        mockMvc.perform(put("/api/customer/profile/password")
+                        .header("Authorization", "Bearer " + VALID_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "current-password",
+                                  "newPassword": "new-password"
+                                }
+                                """))
+                .andExpect(status().isNoContent());
+
+        verify(customerProfileService).changePassword(
+                "42", new ChangePasswordRequest("current-password", "new-password"));
     }
 
     @Test
@@ -380,11 +402,12 @@ class SecurityConfigurationTest {
     }
 
     @Test
-    void businessOwnerCanUpdateOnlyProfileName() throws Exception {
+    void businessOwnerCanUpdateProfileNameAndEmail() throws Exception {
         whenJwtHasRole(Role.BUSINESS_OWNER);
         when(businessOwnerProfileService.updateProfile(
-                        "42", new UpdateBusinessOwnerProfileRequest("Ada Lovelace")))
-                .thenReturn(businessOwnerProfile("Ada Lovelace"));
+                        "42", new UpdateBusinessOwnerProfileRequest(
+                                "Ada Lovelace", "updated@example.com")))
+                .thenReturn(businessOwnerProfile("Ada Lovelace", "updated@example.com"));
 
         mockMvc.perform(put("/api/business-owner/profile")
                         .header("Authorization", "Bearer " + VALID_TOKEN)
@@ -392,8 +415,8 @@ class SecurityConfigurationTest {
                         .content("""
                                 {
                                   "name": "Ada Lovelace",
+                                  "email": "updated@example.com",
                                   "id": 99,
-                                  "email": "attacker@example.com",
                                   "password": "new-password",
                                   "role": "CUSTOMER"
                                 }
@@ -401,12 +424,32 @@ class SecurityConfigurationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(42))
                 .andExpect(jsonPath("$.name").value("Ada Lovelace"))
-                .andExpect(jsonPath("$.email").value("ada@example.com"))
+                .andExpect(jsonPath("$.email").value("updated@example.com"))
                 .andExpect(jsonPath("$.role").value("BUSINESS_OWNER"))
                 .andExpect(jsonPath("$.password").doesNotExist());
 
         verify(businessOwnerProfileService).updateProfile(
-                "42", new UpdateBusinessOwnerProfileRequest("Ada Lovelace"));
+                "42", new UpdateBusinessOwnerProfileRequest(
+                        "Ada Lovelace", "updated@example.com"));
+    }
+
+    @Test
+    void businessOwnerCanChangePasswordThroughOwnProfileEndpoint() throws Exception {
+        whenJwtHasRole(Role.BUSINESS_OWNER);
+
+        mockMvc.perform(put("/api/business-owner/profile/password")
+                        .header("Authorization", "Bearer " + VALID_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "current-password",
+                                  "newPassword": "new-password"
+                                }
+                                """))
+                .andExpect(status().isNoContent());
+
+        verify(businessOwnerProfileService).changePassword(
+                "42", new ChangePasswordRequest("current-password", "new-password"));
     }
 
     @Test
@@ -496,19 +539,27 @@ class SecurityConfigurationTest {
     }
 
     private CustomerProfileResponse customerProfile(String name) {
+        return customerProfile(name, "ada@example.com");
+    }
+
+    private CustomerProfileResponse customerProfile(String name, String email) {
         return new CustomerProfileResponse(
                 42L,
                 name,
-                "ada@example.com",
+                email,
                 Role.CUSTOMER,
                 LocalDateTime.parse("2026-01-01T10:00:00"));
     }
 
     private BusinessOwnerProfileResponse businessOwnerProfile(String name) {
+        return businessOwnerProfile(name, "ada@example.com");
+    }
+
+    private BusinessOwnerProfileResponse businessOwnerProfile(String name, String email) {
         return new BusinessOwnerProfileResponse(
                 42L,
                 name,
-                "ada@example.com",
+                email,
                 Role.BUSINESS_OWNER,
                 LocalDateTime.parse("2026-01-01T10:00:00"));
     }

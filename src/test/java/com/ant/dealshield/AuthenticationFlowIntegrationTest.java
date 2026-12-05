@@ -132,8 +132,10 @@ class AuthenticationFlowIntegrationTest {
     void customerCanUpdateProfileAndReadSavedChanges() throws Exception {
         TestAccount account = registerAndLogin(Role.CUSTOMER);
         String updatedName = "Updated Customer";
+        String updatedEmail = uniqueEmail();
         String requestBody =
-                JSON_MAPPER.writeValueAsString(new UpdateCustomerProfileRequest(updatedName));
+                JSON_MAPPER.writeValueAsString(
+                        new UpdateCustomerProfileRequest(updatedName, updatedEmail));
 
         mockMvc.perform(put("/api/customer/profile")
                         .header("Authorization", bearer(account.accessToken()))
@@ -141,21 +143,25 @@ class AuthenticationFlowIntegrationTest {
                         .content(requestBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value(updatedName))
+                .andExpect(jsonPath("$.email").value(updatedEmail))
                 .andExpect(jsonPath("$.role").value("CUSTOMER"));
 
         mockMvc.perform(get("/api/customer/profile")
                         .header("Authorization", bearer(account.accessToken())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value(updatedName))
-                .andExpect(jsonPath("$.email").value(account.email()));
+                .andExpect(jsonPath("$.email").value(updatedEmail));
+        assertEquals(200, login(updatedEmail, account.password()).getResponse().getStatus());
     }
 
     @Test
     void businessOwnerCanUpdateProfileAndReadSavedChanges() throws Exception {
         TestAccount account = registerAndLogin(Role.BUSINESS_OWNER);
         String updatedName = "Updated Business Owner";
+        String updatedEmail = uniqueEmail();
         String requestBody =
-                JSON_MAPPER.writeValueAsString(new UpdateBusinessOwnerProfileRequest(updatedName));
+                JSON_MAPPER.writeValueAsString(
+                        new UpdateBusinessOwnerProfileRequest(updatedName, updatedEmail));
 
         mockMvc.perform(put("/api/business-owner/profile")
                         .header("Authorization", bearer(account.accessToken()))
@@ -163,13 +169,49 @@ class AuthenticationFlowIntegrationTest {
                         .content(requestBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value(updatedName))
+                .andExpect(jsonPath("$.email").value(updatedEmail))
                 .andExpect(jsonPath("$.role").value("BUSINESS_OWNER"));
 
         mockMvc.perform(get("/api/business-owner/profile")
                         .header("Authorization", bearer(account.accessToken())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value(updatedName))
-                .andExpect(jsonPath("$.email").value(account.email()));
+                .andExpect(jsonPath("$.email").value(updatedEmail));
+        assertEquals(200, login(updatedEmail, account.password()).getResponse().getStatus());
+    }
+
+    @Test
+    void customerCanChangePasswordAfterVerifyingCurrentPassword() throws Exception {
+        String email = uniqueEmail();
+        String currentPassword = uniquePassword();
+        String newPassword = uniquePassword();
+        TestAccount account = registerAndLogin(Role.CUSTOMER, email, currentPassword);
+
+        mockMvc.perform(put("/api/customer/profile/password")
+                        .header("Authorization", bearer(account.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON_MAPPER.writeValueAsString(Map.of(
+                                "currentPassword", currentPassword,
+                                "newPassword", newPassword))))
+                .andExpect(status().isNoContent());
+
+        assertEquals(401, login(email, currentPassword).getResponse().getStatus());
+        assertEquals(200, login(email, newPassword).getResponse().getStatus());
+    }
+
+    @Test
+    void profileUpdateRejectsAnEmailAlreadyUsedByAnotherAccount() throws Exception {
+        TestAccount customer = registerAndLogin(Role.CUSTOMER);
+        TestAccount otherCustomer = registerAndLogin(Role.CUSTOMER);
+
+        mockMvc.perform(put("/api/customer/profile")
+                        .header("Authorization", bearer(customer.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON_MAPPER.writeValueAsString(
+                                new UpdateCustomerProfileRequest(
+                                        "Updated Customer", otherCustomer.email()))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Email address is already in use"));
     }
 
     @Test
@@ -337,8 +379,12 @@ class AuthenticationFlowIntegrationTest {
     }
 
     private TestAccount registerAndLogin(Role role, String email) throws Exception {
+        return registerAndLogin(role, email, uniquePassword());
+    }
+
+    private TestAccount registerAndLogin(Role role, String email, String password)
+            throws Exception {
         String submittedEmail = email.toUpperCase(Locale.ROOT);
-        String password = uniquePassword();
         MvcResult registration = register(submittedEmail, "Integration User", password, role);
 
         assertEquals(200, registration.getResponse().getStatus());
@@ -362,7 +408,7 @@ class AuthenticationFlowIntegrationTest {
         assertNotNull(accessToken);
         assertFalse(accessToken.isBlank());
 
-        return new TestAccount(email, persistedUser.getId(), accessToken);
+        return new TestAccount(email, persistedUser.getId(), accessToken, password);
     }
 
     private MvcResult register(String email, String name, String password, Role role)
@@ -404,6 +450,10 @@ class AuthenticationFlowIntegrationTest {
         return Base64.getEncoder().encodeToString(key);
     }
 
-    private record TestAccount(String email, long userId, String accessToken) {
+    private record TestAccount(
+            String email,
+            long userId,
+            String accessToken,
+            String password) {
     }
 }
