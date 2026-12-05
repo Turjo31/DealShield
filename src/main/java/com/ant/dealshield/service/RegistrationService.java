@@ -14,10 +14,15 @@ public class RegistrationService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final PaymentRequestService paymentRequestService;
 
-    public RegistrationService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public RegistrationService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            PaymentRequestService paymentRequestService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.paymentRequestService = paymentRequestService;
     }
 
     public User register(RegistrationRequest request) {
@@ -34,14 +39,17 @@ public class RegistrationService {
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setRole(request.role());
 
+        final User registeredUser;
         try {
-            return userRepository.save(user);
+            registeredUser = userRepository.save(user);
         } catch (DataIntegrityViolationException exception) {
             if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
                 throw duplicateEmailException();
             }
             throw exception;
         }
+        paymentRequestService.attachPendingRequests(registeredUser);
+        return registeredUser;
     }
 
     private EmailAlreadyExistsException duplicateEmailException() {

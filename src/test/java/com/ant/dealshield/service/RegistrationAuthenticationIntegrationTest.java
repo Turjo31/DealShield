@@ -28,9 +28,10 @@ class RegistrationAuthenticationIntegrationTest {
             throws Exception {
         UserRepository userRepository = mock(UserRepository.class);
         PasswordEncoder passwordEncoder = new PasswordEncoderConfig().passwordEncoder();
+        PaymentRequestService paymentRequestService = mock(PaymentRequestService.class);
         AtomicReference<User> persistedUser = new AtomicReference<>();
         RegistrationService registrationService =
-                new RegistrationService(userRepository, passwordEncoder);
+                new RegistrationService(userRepository, passwordEncoder, paymentRequestService);
         AuthenticationService authenticationService =
                 new AuthenticationService(userRepository, passwordEncoder);
         String rawPassword = "  test-only-password  ";

@@ -15,6 +15,11 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     List<Transaction> findAllByPaymentRequestIdOrderByCreatedAtDesc(Long paymentRequestId);
 
+    List<Transaction> findAllByPaymentRequest_Customer_IdOrderByCreatedAtDesc(Long customerId);
+
+    Optional<Transaction> findFirstByPaymentRequestIdAndStatusOrderByCreatedAtDesc(
+            Long paymentRequestId, TransactionStatus status);
+
     Optional<Transaction> findByPaymentRequestIdAndIdempotencyKey(
             Long paymentRequestId, String idempotencyKey);
 

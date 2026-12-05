@@ -5,7 +5,6 @@ import com.ant.dealshield.dto.TransactionResponse;
 import com.ant.dealshield.entity.PaymentRequest;
 import com.ant.dealshield.entity.Transaction;
 import com.ant.dealshield.entity.User;
-import com.ant.dealshield.enums.PaymentMethod;
 import com.ant.dealshield.enums.PaymentRequestStatus;
 import com.ant.dealshield.enums.Role;
 import com.ant.dealshield.enums.TransactionStatus;
@@ -60,7 +59,8 @@ public class TransactionService {
         validatePaymentDetails(paymentDetails);
         PaymentRequest paymentRequest = paymentRequestRepository
                 .findByIdForUpdate(paymentRequestId)
-                .filter(request -> request.getCustomer().getId().equals(customer.getId()))
+                .filter(request -> request.getCustomer() != null
+                        && request.getCustomer().getId().equals(customer.getId()))
                 .orElseThrow(PaymentRequestNotFoundException::new);
 
         Optional<Transaction> existingTransaction =
@@ -91,7 +91,7 @@ public class TransactionService {
         PaymentGatewayResult gatewayResult = paymentGateway.charge(new PaymentChargeRequest(
                 paymentDetails.paymentMethod(),
                 paymentDetails.sandboxToken(),
-                transaction.getAmount(),
+                transaction.getCustomerChargeAmount(),
                 transaction.getCurrency(),
                 idempotencyKey));
         if (gatewayResult == null
@@ -106,7 +106,7 @@ public class TransactionService {
         transaction.setProviderReference(gatewayResult.providerReference());
         transaction.setSimulated(gatewayResult.simulated());
         if (gatewayResult.status() == TransactionStatus.SUCCEEDED) {
-            paymentRequest.setStatus(PaymentRequestStatus.PAID);
+            paymentRequest.setStatus(PaymentRequestStatus.ESCROWED);
         }
         return new TransactionCreationResult(
                 toResponse(transactionRepository.save(transaction)), true);
@@ -134,6 +134,48 @@ public class TransactionService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<TransactionResponse> getForCustomer(String authenticatedSubject) {
+        User customer = findActor(authenticatedSubject, Role.CUSTOMER);
+        return transactionRepository
+                .findAllByPaymentRequest_Customer_IdOrderByCreatedAtDesc(customer.getId())
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public TransactionResponse releaseEscrow(String authenticatedSubject, Long paymentRequestId) {
+        User customer = findActor(authenticatedSubject, Role.CUSTOMER);
+        PaymentRequest paymentRequest = paymentRequestRepository.findByIdForUpdate(paymentRequestId)
+                .filter(request -> request.getCustomer() != null
+                        && request.getCustomer().getId().equals(customer.getId()))
+                .orElseThrow(PaymentRequestNotFoundException::new);
+
+        if (paymentRequest.getStatus() == PaymentRequestStatus.RELEASED) {
+            return transactionRepository
+                    .findFirstByPaymentRequestIdAndStatusOrderByCreatedAtDesc(
+                            paymentRequestId, TransactionStatus.RELEASED)
+                    .map(this::toResponse)
+                    .orElseThrow(() -> new InvalidTransactionStateException(
+                            "Released payment has no completed transaction"));
+        }
+        if (paymentRequest.getStatus() != PaymentRequestStatus.DELIVERED) {
+            throw new InvalidTransactionStateException(
+                    "Only delivered requests can release escrow");
+        }
+
+        Transaction transaction = transactionRepository
+                .findFirstByPaymentRequestIdAndStatusOrderByCreatedAtDesc(
+                        paymentRequestId, TransactionStatus.SUCCEEDED)
+                .orElseThrow(() -> new InvalidTransactionStateException(
+                        "No successful sandbox payment is available for release"));
+        transaction.transitionTo(TransactionStatus.RELEASED);
+        paymentRequest.setStatus(PaymentRequestStatus.RELEASED);
+        paymentRequestRepository.save(paymentRequest);
+        return toResponse(transactionRepository.save(transaction));
+    }
+
     @Transactional
     public TransactionResponse recordProviderOutcome(
             Long transactionId, TransactionStatus outcome) {
@@ -145,7 +187,9 @@ public class TransactionService {
 
         Transaction transaction = transactionRepository.findByIdForUpdate(transactionId)
                 .orElseThrow(TransactionNotFoundException::new);
-        if (transaction.getStatus() == outcome) {
+        if (transaction.getStatus() == outcome
+                || (transaction.getStatus() == TransactionStatus.RELEASED
+                        && outcome == TransactionStatus.SUCCEEDED)) {
             return toResponse(transaction);
         }
 
@@ -156,20 +200,21 @@ public class TransactionService {
                     .orElseThrow(PaymentRequestNotFoundException::new);
             if (paymentRequest.getStatus() != PaymentRequestStatus.ACCEPTED) {
                 throw new InvalidTransactionStateException(
-                        "Only an accepted payment request can be marked as paid");
+                        "Only an accepted payment request can be marked as escrowed");
             }
         }
 
         transaction.transitionTo(outcome);
         if (paymentRequest != null) {
-            paymentRequest.setStatus(PaymentRequestStatus.PAID);
+            paymentRequest.setStatus(PaymentRequestStatus.ESCROWED);
         }
         return toResponse(transactionRepository.save(transaction));
     }
 
     private boolean belongsTo(PaymentRequest paymentRequest, User actor) {
         return paymentRequest.getBusinessOwner().getId().equals(actor.getId())
-                || paymentRequest.getCustomer().getId().equals(actor.getId());
+                || (paymentRequest.getCustomer() != null
+                        && paymentRequest.getCustomer().getId().equals(actor.getId()));
     }
 
     private User findActor(String authenticatedSubject, Role requiredRole) {
@@ -223,6 +268,9 @@ public class TransactionService {
                 transaction.getId(),
                 transaction.getPaymentRequest().getId(),
                 transaction.getAmount(),
+                transaction.getCommissionAmount(),
+                transaction.getCustomerChargeAmount(),
+                transaction.getCommissionMode(),
                 transaction.getCurrency(),
                 transaction.getPaymentMethod(),
                 transaction.getProviderReference(),

@@ -4,6 +4,7 @@ public enum TransactionStatus {
     CREATED,
     PROCESSING,
     SUCCEEDED,
+    RELEASED,
     FAILED,
     CANCELLED;
 
@@ -16,7 +17,8 @@ public enum TransactionStatus {
             case PROCESSING -> nextStatus == SUCCEEDED
                     || nextStatus == FAILED
                     || nextStatus == CANCELLED;
-            case SUCCEEDED, FAILED, CANCELLED -> false;
+            case SUCCEEDED -> nextStatus == RELEASED;
+            case RELEASED, FAILED, CANCELLED -> false;
         };
     }
 }

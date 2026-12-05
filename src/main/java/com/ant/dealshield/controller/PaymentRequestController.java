@@ -77,6 +77,13 @@ public class PaymentRequestController {
         return paymentRequestService.cancel(authentication.getName(), requestId);
     }
 
+    @PostMapping("/{requestId}/deliver")
+    public PaymentRequestResponse markDelivered(
+            @PathVariable Long requestId,
+            Authentication authentication) {
+        return paymentRequestService.markDelivered(authentication.getName(), requestId);
+    }
+
     @ExceptionHandler(PaymentRequestNotFoundException.class)
     public ResponseEntity<ProblemDetail> handleNotFound(PaymentRequestNotFoundException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(

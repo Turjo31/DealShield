@@ -15,6 +15,8 @@ public interface PaymentRequestRepository extends JpaRepository<PaymentRequest, 
 
     List<PaymentRequest> findAllByCustomerIdOrderByCreatedAtDesc(Long customerId);
 
+    List<PaymentRequest> findAllByCustomerIsNullAndRecipientEmailIgnoreCase(String recipientEmail);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select paymentRequest from PaymentRequest paymentRequest where paymentRequest.id = :id")
     Optional<PaymentRequest> findByIdForUpdate(@Param("id") Long id);

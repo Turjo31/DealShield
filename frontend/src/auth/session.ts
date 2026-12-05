@@ -1,4 +1,4 @@
-export type AuthRole = "CUSTOMER" | "BUSINESS_OWNER";
+export type AuthRole = "CUSTOMER" | "BUSINESS_OWNER" | "ADMIN";
 
 export type AuthSession = {
   accessToken: string;
@@ -24,7 +24,9 @@ function isAuthSession(value: unknown): value is AuthSession {
     session.userId.length > 0 &&
     typeof session.email === "string" &&
     session.email.length > 0 &&
-    (session.role === "CUSTOMER" || session.role === "BUSINESS_OWNER")
+    (session.role === "CUSTOMER" ||
+      session.role === "BUSINESS_OWNER" ||
+      session.role === "ADMIN")
   );
 }
 

@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ant.dealshield.dto.CreateTransactionRequest;
 import com.ant.dealshield.dto.TransactionResponse;
+import com.ant.dealshield.enums.CommissionMode;
 import com.ant.dealshield.enums.PaymentMethod;
 import com.ant.dealshield.enums.TransactionStatus;
 import com.ant.dealshield.exception.PaymentGatewayUnavailableException;
@@ -41,6 +42,9 @@ class TransactionControllerTest {
                 100L,
                 50L,
                 new BigDecimal("25.50"),
+                new BigDecimal("1.02"),
+                new BigDecimal("25.50"),
+                CommissionMode.DEDUCT_FROM_PAYOUT,
                 "USD",
                 PaymentMethod.VISA,
                 "sandbox-ref-100",
@@ -73,6 +77,9 @@ class TransactionControllerTest {
                 100L,
                 50L,
                 new BigDecimal("25.50"),
+                new BigDecimal("1.02"),
+                new BigDecimal("25.50"),
+                CommissionMode.DEDUCT_FROM_PAYOUT,
                 "USD",
                 PaymentMethod.VISA,
                 "sandbox-ref-100",
@@ -103,6 +110,9 @@ class TransactionControllerTest {
                 100L,
                 50L,
                 new BigDecimal("25.50"),
+                new BigDecimal("1.02"),
+                new BigDecimal("25.50"),
+                CommissionMode.DEDUCT_FROM_PAYOUT,
                 "USD",
                 PaymentMethod.VISA,
                 "sandbox-ref-100",

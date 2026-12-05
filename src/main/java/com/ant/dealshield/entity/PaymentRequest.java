@@ -1,5 +1,6 @@
 package com.ant.dealshield.entity;
 
+import com.ant.dealshield.enums.CommissionMode;
 import com.ant.dealshield.enums.PaymentRequestStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -35,9 +36,12 @@ public class PaymentRequest {
     @JoinColumn(name = "business_owner_id", nullable = false)
     private User businessOwner;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "customer_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id")
     private User customer;
+
+    @Column(name = "recipient_email", length = 320)
+    private String recipientEmail;
 
     @Column(nullable = false, length = 255)
     private String title;
@@ -50,6 +54,10 @@ public class PaymentRequest {
 
     @Column(nullable = false, length = 3)
     private String currency;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "commission_mode", length = 32)
+    private CommissionMode commissionMode = CommissionMode.DEDUCT_FROM_PAYOUT;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)

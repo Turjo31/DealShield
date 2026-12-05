@@ -5,5 +5,8 @@ public enum PaymentRequestStatus {
     ACCEPTED,
     DECLINED,
     CANCELLED,
+    ESCROWED,
+    DELIVERED,
+    RELEASED,
     PAID
 }
