@@ -16,6 +16,17 @@ may differ from the Java executable found on `PATH`.
 .\mvnw.cmd spring-boot:run
 ```
 
+To run the backend in Docker instead, first package the application, then build
+and run the image from the repository root:
+
+```powershell
+.\mvnw.cmd --batch-mode --no-transfer-progress package
+docker build -t dealshield:local .
+docker run --rm -p 8081:8081 -v dealshield-data:/app/data dealshield:local
+```
+
+The named Docker volume keeps the local H2 database between container runs.
+
 In another terminal, start the frontend:
 
 ```powershell
