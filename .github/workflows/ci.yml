@@ -40,7 +40,7 @@ jobs:
           DEALSHIELD_TEST_DATASOURCE_URL: jdbc:postgresql://localhost:5432/dealshield_test
           DEALSHIELD_TEST_DATASOURCE_USERNAME: postgres
           DEALSHIELD_TEST_DATASOURCE_PASSWORD: postgres
-        run: ./mvnw test
+        run: bash ./mvnw test
 
   frontend-build:
     name: Frontend build
