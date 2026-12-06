@@ -23,7 +23,14 @@ money, or send email notifications.
 ## Install and run with Docker
 
 This is the quickest way to try DealShield. Install and start Docker Desktop,
-then open PowerShell in the project folder and run:
+then create a `.env` file in the project folder with a strong Grafana
+administrator password:
+
+```text
+GRAFANA_ADMIN_PASSWORD=replace-with-a-strong-password
+```
+
+Then open PowerShell in the project folder and run:
 
 ```powershell
 docker compose up --build
@@ -33,9 +40,14 @@ When the containers have started, open <http://localhost:5173>. To stop the
 app, press `Ctrl+C`; you can also run `docker compose down` from the project
 folder.
 
-Docker starts the website, its backend, and PostgreSQL for you. Database data
-is kept between restarts. For local Docker settings, the database defaults to
+Docker starts the website, backend, PostgreSQL, Prometheus, and Grafana.
+Grafana is available at <http://localhost:3000> (username `admin`); Prometheus
+is available at <http://localhost:9090>. Grafana is preconfigured to use
+Prometheus as its data source. Database, Prometheus, and Grafana data are kept
+between restarts. For local Docker settings, the database defaults to
 `dealshield` for the database name and `dealshield_local` for the password.
+The backend's Prometheus metrics endpoint is only exposed inside the Docker
+network.
 
 ## Run without Docker
 

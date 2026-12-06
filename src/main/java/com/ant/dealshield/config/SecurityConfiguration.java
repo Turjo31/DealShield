@@ -33,6 +33,8 @@ public class SecurityConfiguration {
                         .requestMatchers(
                                 HttpMethod.POST, "/api/auth/register", "/api/auth/login")
                         .permitAll()
+                        .requestMatchers("/actuator/health/**", "/actuator/prometheus")
+                        .permitAll()
                         .requestMatchers("/api/customer/**")
                         .hasRole("CUSTOMER")
                         .requestMatchers("/api/business-owner/**")

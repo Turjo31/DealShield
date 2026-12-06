@@ -173,6 +173,12 @@ class SecurityConfigurationTest {
     }
 
     @Test
+    void prometheusEndpointDoesNotRequireAuthentication() throws Exception {
+        mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void customerRoleCanAccessCustomerEndpointWithoutCreatingSession() throws Exception {
         when(jwtValidationService.extractClaims(VALID_TOKEN))
                 .thenReturn(Map.of("sub", "42", "role", "CUSTOMER"));
