@@ -15,10 +15,28 @@ spring:
 server:
   port: ${PORT:${SERVER_PORT:8081}}
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
 dealshield:
   admin:
     email: ${DEALSHIELD_ADMIN_EMAIL:}
     password: ${DEALSHIELD_ADMIN_PASSWORD:}
+  metrics:
+    scrape-auth:
+      enabled: ${DEALSHIELD_METRICS_SCRAPE_AUTH_ENABLED:false}
+      username: ${DEALSHIELD_METRICS_SCRAPE_USERNAME:}
+      password: ${DEALSHIELD_METRICS_SCRAPE_PASSWORD:}
   payment:
     gateway-mode: ${DEALSHIELD_PAYMENT_GATEWAY_MODE:disabled}
   jwt:

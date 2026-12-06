@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -55,6 +56,7 @@ import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
@@ -67,6 +69,11 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = SecurityConfigurationTest.TestConfiguration.class)
 @WebAppConfiguration
+@TestPropertySource(properties = {
+    "dealshield.metrics.scrape-auth.enabled=true",
+    "dealshield.metrics.scrape-auth.username=grafana-scraper",
+    "dealshield.metrics.scrape-auth.password=test-scrape-password"
+})
 class SecurityConfigurationTest {
 
     private static final String VALID_TOKEN = "valid.jwt.token";
@@ -170,6 +177,16 @@ class SecurityConfigurationTest {
         mockMvc.perform(get("/api/protected"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(result -> assertNull(result.getResponse().getHeader("Location")));
+    }
+
+    @Test
+    void prometheusEndpointRequiresConfiguredBasicCredentials() throws Exception {
+        mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/actuator/prometheus")
+                        .with(httpBasic("grafana-scraper", "test-scrape-password")))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -568,6 +585,7 @@ class SecurityConfigurationTest {
     @EnableWebMvc
     @Import({
         SecurityConfiguration.class,
+        PasswordEncoderConfig.class,
         AuthController.class,
         BusinessOwnerProfileController.class,
         CustomerProfileController.class,

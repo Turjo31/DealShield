@@ -72,6 +72,25 @@ The website connects to the backend at `http://localhost:8081`.
 The tests use the separate `dealshield_test` database and recreate its tables,
 so do not use your app database for tests.
 
+## Grafana Cloud metrics scraping
+
+The backend already includes Spring Actuator and Micrometer's Prometheus
+registry. To have Grafana Cloud scrape a deployed backend, set these variables
+in the backend service's Render environment:
+
+```text
+DEALSHIELD_METRICS_SCRAPE_AUTH_ENABLED=true
+DEALSHIELD_METRICS_SCRAPE_USERNAME=<unique-scraper-username>
+DEALSHIELD_METRICS_SCRAPE_PASSWORD=<long-random-secret>
+```
+
+Keep the username and password in Render's environment settings; do not commit
+their values. In Grafana Cloud, create a Prometheus scrape job for
+`https://<your-backend>.onrender.com/actuator/prometheus` and configure HTTP
+Basic authentication with the same credentials. Only the Prometheus endpoint
+uses these credentials; the rest of the application keeps its existing JWT
+security. The credentials are required when scrape authentication is enabled.
+
 ## Administrator account
 
 Administrators cannot sign up through the website. To create a local admin,
