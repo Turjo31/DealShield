@@ -5,21 +5,73 @@ import com.ant.dealshield.service.JwtValidationService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.util.StringUtils;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfiguration {
+
+    @Bean
+    @Order(1)
+    @ConditionalOnProperty(
+            prefix = "dealshield.metrics.scrape-auth",
+            name = "enabled",
+            havingValue = "true")
+    public SecurityFilterChain metricsScrapeSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+                .securityMatcher("/actuator/prometheus")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(authorize -> authorize
+                        .anyRequest()
+                        .authenticated())
+                .httpBasic(Customizer.withDefaults());
+
+        return http.build();
+    }
+
+    @Bean
+    @ConditionalOnProperty(
+            prefix = "dealshield.metrics.scrape-auth",
+            name = "enabled",
+            havingValue = "true")
+    public UserDetailsService metricsScrapeUserDetailsService(
+            @Value("${dealshield.metrics.scrape-auth.username}") String username,
+            @Value("${dealshield.metrics.scrape-auth.password}") String password,
+            PasswordEncoder passwordEncoder) {
+        if (!StringUtils.hasText(username) || !StringUtils.hasText(password)) {
+            throw new IllegalStateException(
+                    "DEALSHIELD_METRICS_SCRAPE_USERNAME and "
+                            + "DEALSHIELD_METRICS_SCRAPE_PASSWORD must be set "
+                            + "when DEALSHIELD_METRICS_SCRAPE_AUTH_ENABLED is true");
+        }
+
+        return new InMemoryUserDetailsManager(
+                User.withUsername(username)
+                        .password(passwordEncoder.encode(password))
+                        .roles("METRICS")
+                        .build());
+    }
 
     @Bean
     public SecurityFilterChain securityFilterChain(
