@@ -1,115 +1,208 @@
 # DealShield
 
-DealShield helps customers and businesses keep track of payment requests and
-the steps taken to complete them. It provides separate accounts for customers,
-business owners, and administrators.
+**Payment Request Coordination and Transaction Tracking**
 
-## What you can do
+DealShield is a full-stack web application that coordinates payment requests between customers and business owners. Both sides see one shared status, notifications and a per-request chat, instead of scattered messages.
 
-- Business owners can send a payment request to a customer's email address,
-  even if the customer has not signed up yet.
-- Customers can review requests and accept or decline them.
-- Business owners can record that a payment was delivered. Customers can then
-  record that they released it.
-- Customers get an in-app notification when they receive a request. Business
-  owners get one when a customer accepts or declines.
-- Customers and business owners can update their name and email address, and
-  change their password from a separate profile page.
-- Administrators can review users, requests, and transactions.
+> **Important: payments are simulated.** DealShield does not charge cards, hold or transfer funds, or send email. The workflow tracking is real software behavior; the money side is a simulation.
 
-**Payments are simulated.** DealShield does not charge a card, hold or transfer
-money, or send email notifications.
+Course project for **CSE 3220: Software Engineering and Project Management Laboratory**.
 
-## Install and run with Docker
+---
 
-This is the quickest way to try DealShield. Install and start Docker Desktop,
-then open PowerShell in the project folder and run:
+## Table of Contents
 
-```powershell
+- [Features](#features)
+- [User Roles](#user-roles)
+- [Workflow](#workflow)
+- [Tech Stack](#tech-stack)
+- [Architecture](#architecture)
+- [Data Model](#data-model)
+- [Getting Started](#getting-started)
+- [Testing](#testing)
+- [Continuous Integration](#continuous-integration)
+- [Deployment and Observability](#deployment-and-observability)
+- [Security](#security)
+- [Limitations](#limitations)
+- [Team](#team)
+
+---
+
+## Features
+
+- Create, send and cancel payment requests (owners can send to an email address, even if the customer has not registered yet)
+- Accept or decline requests (customers)
+- Record delivery (owner) and release (customer)
+- Transaction tracking with amount, commission handling, currency, payment method and status
+- Two commission modes: added to the customer amount, or deducted from the owner payout
+- In-app notifications with unread counts; mark one or all as read
+- Per-request chat (the UI refreshes every 5 seconds; this is polling, not instant real-time messaging)
+- Role-based dashboards and route guarding
+- Profile and password management for customers and owners
+
+## User Roles
+
+| Role | Capabilities |
+|---|---|
+| `CUSTOMER` | Review requests, accept or decline, record release, view transactions, manage profile |
+| `BUSINESS_OWNER` | Send and cancel requests, record delivery, track requests, manage profile |
+| `ADMIN` | Read-only view of users, requests and transactions |
+
+## Workflow
+
+```
+1. Request sent  →  2. Review  →  3. Delivery  →  4. Release  →  5. Tracked
+   (owner)          (customer      (owner          (customer      (transaction
+                    accepts or      records)        records)       status)
+                    declines)
+```
+
+Owners can also cancel a request. Every step updates the shared status.
+
+## Tech Stack
+
+**Frontend:** React 19, TypeScript 5.9, Vite 7, React Router 7
+
+**Backend:** Java 25, Spring Boot, Spring Data JPA, REST API with validation and DTOs
+
+**Database:** PostgreSQL
+
+**Security:** JWT (stateless authentication), role-based authorization, BCrypt password encoding
+
+**Tooling:** Maven Wrapper, Docker Compose, GitHub Actions, Actuator and Micrometer (Prometheus metrics)
+
+## Architecture
+
+```
+React frontend → Controllers → Services → Repositories → PostgreSQL
+                  (Spring Boot    (business   (Spring Data
+                   REST, JWT)      workflows)   JPA)
+                                      │
+                                      └→ PaymentGateway (disabled or sandbox)
+```
+
+Design patterns in use:
+
+| Pattern | Where |
+|---|---|
+| Layered / MVC-style | Controllers handle HTTP, services hold workflows, repositories persist |
+| Repository | JPA interfaces isolate data access from service logic |
+| DTO | API payloads are separate from JPA entities |
+| Dependency injection | Constructor injection allows test substitutes |
+| State-transition logic | Status enums plus service checks guard allowed transitions |
+| Context / Provider | `AuthProvider` shares session state; `RequireRole` guards routes |
+| Strategy (GoF) | `PaymentGateway` (disabled or sandbox), selected by `PaymentGatewayConfiguration` |
+
+Only Strategy is a formal GoF pattern here; the rest are architectural or framework patterns. Guarded transitions are state-transition logic, not the full GoF State pattern.
+
+## Data Model
+
+Core entities: users, payment requests, transactions, notifications and chat messages.
+
+<!-- Add your ER diagram image here, for example: -->
+<!-- ![ER Diagram](docs/er-diagram.png) -->
+
+## Getting Started
+
+### Prerequisites
+
+- Java 25 (JDK)
+- Node.js 20+
+- PostgreSQL (or Docker)
+- Docker and Docker Compose (optional, for the all-in-one setup)
+
+### Clone
+
+```bash
+git clone https://github.com/<your-username>/<your-repo>.git
+cd <your-repo>
+```
+
+### Option 1: Docker Compose (frontend, backend, PostgreSQL)
+
+```bash
 docker compose up --build
 ```
 
-When the containers have started, open <http://localhost:5173>. To stop the
-app, press `Ctrl+C`; you can also run `docker compose down` from the project
-folder.
+### Option 2: Run locally
 
-Docker starts the website, its backend, and PostgreSQL for you. Database data
-is kept between restarts. For local Docker settings, the database defaults to
-`dealshield` for the database name and `dealshield_local` for the password.
+**Backend**
 
-## Run without Docker
-
-Install Java 25, Node.js with npm, and PostgreSQL. Make sure PostgreSQL is
-running, then create the two databases used by the app and its tests:
-
-```powershell
-createdb -U postgres dealshield
-createdb -U postgres dealshield_test
+```bash
+cd <backend-folder>
+./mvnw spring-boot:run
 ```
 
-The local app expects PostgreSQL at `localhost:5432`, with the username
-`postgres` and password `postgres`. If your PostgreSQL settings are different,
-set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and
-`SPRING_DATASOURCE_PASSWORD` before starting the backend.
+**Frontend**
 
-From the project folder, start the backend:
-
-```powershell
-.\mvnw.cmd spring-boot:run
-```
-
-In another PowerShell window, start the website:
-
-```powershell
-Set-Location frontend
-npm install
+```bash
+cd <frontend-folder>
+npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173> and create a customer or business-owner account.
-The website connects to the backend at `http://localhost:8081`.
+### Configuration
 
-The tests use the separate `dealshield_test` database and recreate its tables,
-so do not use your app database for tests.
+Set your database connection, JWT secret and payment gateway mode through environment variables or `application.properties`. Do not commit real secrets.
 
-## Grafana Cloud metrics scraping
+<!-- List your actual variable names here, for example: -->
+<!-- SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD, JWT_SECRET -->
 
-The backend already includes Spring Actuator and Micrometer's Prometheus
-registry. To have Grafana Cloud scrape a deployed backend, set these variables
-in the backend service's Render environment:
+## Testing
 
-```text
-DEALSHIELD_METRICS_SCRAPE_AUTH_ENABLED=true
-DEALSHIELD_METRICS_SCRAPE_USERNAME=<unique-scraper-username>
-DEALSHIELD_METRICS_SCRAPE_PASSWORD=<long-random-secret>
+```bash
+cd <backend-folder>
+./mvnw test
 ```
 
-Keep the username and password in Render's environment settings; do not commit
-their values. In Grafana Cloud, create a Prometheus scrape job for
-`https://<your-backend>.onrender.com/actuator/prometheus` and configure HTTP
-Basic authentication with the same credentials. Only the Prometheus endpoint
-uses these credentials; the rest of the application keeps its existing JWT
-security. The credentials are required when scrape authentication is enabled.
+Current backend test suite (from source):
 
-## Administrator account
+- 22 Java test files, 134 test methods
+- About 92 unit-focused and 42 integration-context-focused methods (a practical classification; tests are not formally tagged)
+- Integration-style classes include `AuthFlowIntegrationTest`, `SecurityConfigurationTest`, `RegistrationAuthenticationIntegrationTest` and `DealshieldApplicationTests`
+- Some tests use mocks; they are not full end-to-end tests
+- There are no frontend unit tests, and no pass rate is claimed
 
-Administrators cannot sign up through the website. To create a local admin,
-set these values before starting the backend. The account is created only if
-the configured email is not already registered:
+## Continuous Integration
 
-```powershell
-$env:DEALSHIELD_ADMIN_EMAIL = Read-Host "Admin email"
-$adminPassword = Read-Host -AsSecureString "Admin password"
-$env:DEALSHIELD_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new("", $adminPassword).Password
-.\mvnw.cmd spring-boot:run
-Remove-Item Env:DEALSHIELD_ADMIN_PASSWORD
-```
+GitHub Actions runs on every push and pull request:
 
-Use a password between 8 and 72 bytes when encoded as UTF-8. Admin dashboard
-pages are read-only.
+| Job | Steps |
+|---|---|
+| Backend | Ubuntu, PostgreSQL 16, Temurin Java 25, Maven cache, `./mvnw test` |
+| Frontend | Ubuntu, Node 20, `npm ci`, `npm run build` |
 
-## Deployment note
+CI validates tests and builds only. It does not auto-deploy.
 
-The default database credentials and signing key are for local development
-only. Before deploying, configure the database connection and
-`DEALSHIELD_JWT_SECRET_BASE64` with secure values for that environment.
+## Deployment and Observability
+
+- **Local:** Docker Compose runs the frontend, backend and PostgreSQL.
+- **Render:** used for backend deployment.
+- **Metrics:** Actuator and Micrometer expose `/actuator/prometheus`, protected by HTTP Basic credentials. No Grafana dashboard or scrape job is provisioned automatically; it must be configured separately.
+
+## Security
+
+- JWT stateless authentication
+- Role-based authorization
+- BCrypt-encoded passwords
+- Input validation on requests
+- Metrics endpoint uses separate HTTP Basic credentials; the rest of the app uses JWT
+- No real money is processed: no charges, custody or transfers. No certifications are claimed.
+
+## Limitations
+
+- Payments are simulated (disabled or sandbox gateway)
+- Chat uses 5-second polling, not WebSockets
+- No frontend unit tests
+- No auto-deploy pipeline
+- Admin role is read-only
+
+## Team
+
+| Name | Roll |
+|---|---|
+| Sabyasachi Sadhu Turjo | 2207093 |
+| Md Abutaleb Islam | 2207108 |
+| Sheikh MD Ahad Al Nabil | 2207120 |
+
+CSE 3220: Software Engineering and Project Management Laboratory
